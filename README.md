@@ -1,2 +1,37 @@
-# inside-track
-Inside Track: a free, phone-first ski resort guide. Where to ski on a powder day, hidden stashes, lunch and après for 24 North American resorts, with trail maps, live run maps, snow forecasts and GPS day tracking.
+# Inside Track
+
+A phone-first ski resort guide in the spirit of the old magazine "Inside Track" pages, with r/skiing-style honest trail map notes.
+
+- **Guide:** powder day, day after, premier runs, expert terrain, hike-to terrain, hidden stashes, lunch and après for each resort. Filter by pass (Ikon, Epic, Mountain Collective, Indy) and resort.
+- **Trail map:** opens the resort's official trail map, and saves a copy (image or PDF) to the phone for offline pinch-zoom.
+- **Live map:** live runs (green, blue, black, double black), lifts, terrain parks, food and restrooms from OpenStreetMap, plus Inside Track pins and an honest-map layer. Each resort's map data is cached on the phone for a week, so it still loads when cell signal is patchy.
+- **Snow:** 7-day snowfall, temperature and wind forecast (Open-Meteo, free, no key), with links to OpenSnow and the avalanche forecast.
+- **My day:** GPS tracking of distance, vertical, top speed and your line on the map. Data stays on the phone.
+
+The app is `index.html`, plus a home-screen icon (`icon-*.png`, `icon.svg`), `manifest.webmanifest` and `sw.js` for offline use. No build step, no accounts.
+
+Once hosted, the app works offline: the guide, your saved trail maps, and any resort's live map you've already opened all load with no signal. The forecast and new map areas need a connection.
+
+## Put it online (free, about 5 minutes)
+
+GPS, the live map and the forecast need the app served from a real `https://` address.
+
+**GitHub Pages:** create a public repo, upload `index.html`, then go to Settings → Pages → Deploy from branch `main` / root. Your app appears at `https://<you>.github.io/<repo>/`.
+
+**Netlify Drop:** drag the folder onto https://app.netlify.com/drop.
+
+Then, on the phone, open the link and add it to the home screen. On iPhone: Share → Add to Home Screen. On Android: menu → Install app. It then opens full-screen like an app.
+
+Link straight to a resort with a hash, e.g. `…/#snowbird`, `…/#bigsky`.
+
+## Add a resort
+
+Copy one entry in the `R` array in `index.html`:
+
+- `passes`: any of `ikon`, `epic`, `mc`, `indy`
+- `bb`: bounding box `[south, west, north, east]` for the map data
+- `c`: lat/lon for the forecast
+- `t`: tips by category. Each tip is `[title, text, name to pin on the map]`
+- `h`: honest-map one-liners
+
+Set `draft:true` until someone who skis there has checked it.

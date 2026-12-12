@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12171c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Inside Track">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Inside Track</title>
+<meta name="claude:search" content="A phone-first ski resort guide in the style of the old magazine Inside Track pages: pick a ski pass and one of two dozen North American resorts to see where to ski on a powder day, the day after, premier runs, expert and hike-to terrain, hidden stashes, lunch and après. The official trail map can be saved to the phone for offline pinch-zoom, and a live map toggles green, blue and black runs, lifts, terrain parks, food and restrooms, with honest-trail-map notes, a snow forecast and GPS day tracking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,600..900&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1317);--ink:light-dark(#12171c,#e9eef2);--mute:light-dark(#5b6670,#9aa7b2);--line:light-dark(#dfe4e8,#26313a);--card:light-dark(#f4f6f8,#161e25);--top:#12171c;--acc:#c62828;--g:#2e9e44;--b:#1f6fd1;--k:light-dark(#12171c,#f1f1f1);--x:#7a1fd1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0)}
+.pad{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--top);color:#fff;padding-top:max(12px,env(safe-area-inset-top,0px))}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:6px 12px}
+.brand{font:800 15px/1 Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:.02em;margin-right:auto}
+.brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
+select,button,input{font:inherit;font-size:16px}
+select{appearance:none;background:#222b33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;color:#fff;border:1px solid #3a4652;border-radius:10px;min-height:44px;padding:0 34px 0 12px}
+select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6fb3ff;outline-offset:2px}
+.sel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;width:min(100%,520px)}
+.sel select{width:100%}
+.sel label{display:grid;gap:2px;font-size:13px;color:#aab6c0}
+.hero{padding-block:18px 0}
+.place{color:#aab6c0;font-size:14px}
+h1{font:900 clamp(38px,9vw,64px)/1 Archivo,Inter,sans-serif;font-stretch:78%;margin:4px 0 8px;letter-spacing:-.01em;text-transform:uppercase}
+.blurb{max-width:62ch;color:#d5dde3;margin:0 0 14px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:4px solid var(--acc)}
+.stats div{padding:10px 8px 12px 0;border-right:1px solid #2c3640}
+.stats div:last-child{border:0}
+.stats b{display:block;font:800 clamp(17px,3.6vw,26px)/1.1 Archivo,Inter,sans-serif;font-stretch:85%}
+.stats span{font-size:13px;color:#aab6c0}
+nav.tabs{position:sticky;top:0;z-index:1000;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:0;color:var(--mute);min-height:48px;padding:0 14px;font-weight:700;border-bottom:3px solid transparent;flex:none;cursor:pointer}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.chip[aria-pressed=false]{color:var(--mute);background:var(--card);border-style:dashed}
+.chip[aria-pressed=false] i{opacity:.3}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.chip i.sq{border-radius:2px;transform:rotate(45deg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 28px}
+.cat{border-top:3px solid var(--ink);padding:10px 0 16px}
+.cat h2{font:800 20px/1.1 Archivo,Inter,sans-serif;font-stretch:85%;margin:0 0 6px;text-transform:uppercase;letter-spacing:.03em}
+.cat ul{list-style:none;margin:0;padding:0}
+.cat li{position:relative;padding:6px 0 6px 18px;font-size:16px}
+.cat li::before{content:"";position:absolute;left:0;top:14px;border:5px solid transparent;border-left:7px solid var(--acc)}
+.cat li button.pin{background:none;border:0;color:var(--b);font-size:14px;font-weight:600;padding:2px 0;cursor:pointer;text-decoration:underline}
+.rules{background:var(--card);border-left:5px solid var(--acc);padding:4px 16px;margin:6px 0 18px}
+.honest{border:2px dashed var(--line);padding:14px 16px;margin:8px 0 20px;border-radius:6px}
+.honest h2{margin:0 0 4px;font:800 20px/1.1 Archivo,Inter,sans-serif;font-stretch:85%}
+.honest p{margin:4px 0;color:var(--mute);font-size:15px}
+.honest dl{margin:8px 0 0;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:6px 14px}
+.honest dt{font-weight:700}.honest dd{margin:0}
+.note{font-size:13px;color:var(--mute)}
+.src{border-top:1px solid var(--line);padding-block:12px 28px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px}
+a{color:var(--b)}
+#map,#tmap{height:min(68vh,640px);min-height:380px;background:var(--card);border-radius:8px}
+.mapwrap{position:relative;margin-bottom:12px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:var(--card);border-radius:8px;z-index:500}
+.overlay p{max-width:46ch;margin:6px auto}
+.here{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;font-weight:600}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.rec{background:var(--acc);color:#fff}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;margin:14px 0 6px}
+.day{text-align:center;font-size:13px}
+.day .col{height:150px;display:flex;align-items:flex-end;justify-content:center}
+.day .col div{width:70%;background:var(--b);border-radius:4px 4px 0 0;min-height:2px}
+.day b{display:block;font-size:15px}
+.big{font:900 clamp(36px,8vw,56px)/1 Archivo,Inter,sans-serif;font-stretch:80%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:0;border-top:3px solid var(--ink);margin:12px 0}
+.kpis div{padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
+.kpis span{display:block;color:var(--mute);font-size:13px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 24px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-weight:600;color:var(--ink)}
+.empty{padding:28px 0}
+body:not([data-v=guide]) .blurb,body:not([data-v=guide]) .stats,body:not([data-v=guide]) .place{display:none}body:not([data-v=guide]) h1{font-size:30px;margin-bottom:12px}
+label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align-items:center;text-decoration:none}
+#tmap{background:#fff}.chip .x{margin-left:4px;font-weight:800;color:var(--mute)}
+[hidden]{display:none!important}
+.leaflet-container{font:14px Inter,system-ui,sans-serif}
+.lbl{background:var(--acc);color:#fff;font:700 12px/1.2 Inter,sans-serif;padding:3px 7px;border-radius:4px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px #0005;width:max-content}
+.lbl.h{background:#fff7c2;color:#222;border:1px dashed #222;font-weight:600}
+.lbl.svc{background:#fff;color:#12171c;border:1px solid #12171c;border-radius:50%;width:22px;height:22px;padding:0;display:grid;place-items:center;font-size:12px}
+.me{width:18px;height:18px;border-radius:50%;background:#1f6fd1;border:3px solid #fff;box-shadow:0 0 0 6px #1f6fd155}
+@media(max-width:600px){.bar{padding-bottom:4px}.sel label{font-size:13px}h1{margin:2px 0 6px}.blurb{font-size:15px;line-height:1.45}.hero{padding-top:8px}.day{font-size:12px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stats div:nth-child(3){border:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body data-v="guide">
+<header>
+ <div class="wrap pad">
+  <div class="bar">
+   <div class="brand"><b>INSIDE</b>TRACK</div>
+   <div class="sel">
+    <label for="pass">Pass<select id="pass"></select></label>
+    <label for="resort">Resort<select id="resort"></select></label>
+   </div>
+  </div>
+  <div class="hero">
+   <div class="place" id="place"></div>
+   <h1 id="name">Inside Track</h1>
+   <p class="blurb" id="blurb"></p>
+   <div class="stats" id="stats"></div>
+  </div>
+ </div>
+</header>
+<nav class="tabs" aria-label="Sections"><div class="wrap pad" role="tablist">
+ <button role="tab" id="t-guide" aria-selected="true" data-v="guide">Guide</button>
+ <button role="tab" id="t-trail" aria-selected="false" data-v="trail">Trail map</button>
+ <button role="tab" id="t-map" aria-selected="false" data-v="map">Live map</button>
+ <button role="tab" id="t-snow" aria-selected="false" data-v="snow">Snow</button>
+ <button role="tab" id="t-track" aria-selected="false" data-v="track">My day</button>
+</div></nav>
+
+<main class="wrap pad">
+ <section id="v-guide">
+  <div class="chips" id="cats" aria-label="Show sections"></div>
+  <div class="grid" id="guide"></div>
+  <div class="rules" id="rules"></div>
+  <div class="honest" id="honest"></div>
+ </section>
+
+ <section id="v-map" hidden>
+  <div class="chips" id="layers" aria-label="Map layers"></div>
+  <div class="mapwrap"><div id="map"></div><div class="overlay" id="mapmsg" hidden></div></div>
+  <div class="here"><button class="btn alt" id="locate">Show where I am</button><span id="here"></span></div>
+  <p class="note">Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
+ </section>
+
+ <section id="v-trail" hidden>
+  <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
+  <div class="chips" id="tm-list"></div>
+  <div class="mapwrap"><div id="tmap"></div><div class="overlay" id="tm-empty"></div></div>
+  <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
+ </section>
+
+ <section id="v-snow" hidden>
+  <div id="snow"></div>
+ </section>
+
+ <section id="v-track" hidden>
+  <p>Record your ski day with your phone's GPS: distance, vertical, top speed and your line on the map. Everything stays on your phone.</p>
+  <div class="here"><button class="btn rec" id="rec">Start tracking</button><button class="btn alt" id="clear">Clear day</button><span id="recmsg" class="note"></span></div>
+  <div class="kpis" id="kpis"></div>
+  <p class="note">Keep the screen on for continuous tracking. Phones pause GPS in the background for web pages.</p>
+ </section>
+</main>
+<footer class="wrap pad"><div class="src" id="src"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const CATS=[["pow","Powder day"],["after","Day after"],["prem","Premier runs"],["exp","Expert terrain"],["hike","Hike-to terrain"],["stash","Hidden stashes"],["lunch","Lunch"],["apres","Après-ski"]];
+const PASSES=[["all","All passes"],["ikon","Ikon"],["epic","Epic"],["mc","Mountain Collective"],["indy","Indy"]];
+const PN={ikon:"Ikon",epic:"Epic",mc:"Mountain Collective",indy:"Indy"};
+
+/* Tip = [title, text, map match (run or place name in OpenStreetMap)] */
+const R=[
+{id:"alta",name:"Alta Ski Area",place:"Little Cottonwood Canyon, Utah",passes:["ikon","mc"],acc:"#c62828",
+blurb:"The powder lasts because you work for it. Skiers only, five lifts, and traverses that meter out 543 inches long after the obvious lines are tracked.",
+stats:[["2,538 ft","Vertical"],["2,614","Acres"],["543″","Avg. snowfall"],["8,530 ft","Base"],["11,068 ft","Mt. Baldy"]],
+c:[40.5884,-111.6386],bb:[40.566,-111.665,40.600,-111.605],site:"https://www.alta.com",
+rules:"On the High T: keep speed, never stop in the track. Hikes ration the snow; no snowboards scrape it off.",
+src:"alta.com · Avant Ski · SnowBrains",
+t:{pow:[["Ballroom, first.","Collins lift, through the traverse gates into the big open bowl under Mt. Baldy. Best intermediate powder in Utah, and first to track out.","Ballroom"],["Then the High T.","Top of Collins, keep speed up, drop West Rustler lines (Christmas Tree, No Name, Annie's) as crowds thin.","High Traverse"],["Wildcat laps.","The slow double serves ungroomed black trees nobody queues for. Watch the ropes: patrol opens terrain in stages.","Wildcat"]],
+after:[["Devil's Castle.","The long sidestep from Sugarloaf often opens a day late, and that's the point. Traverse far, drop The Wall.","Devil's Castle"],["Catherine's Area, farther.","Short hike from Supreme; every extra minute of traverse buys untracked trees.","Catherine"],["East Castle","if the bootpack opens: big-mountain feel, fraction of the traffic.","East Castle"]],
+prem:[["Alf's High Rustler (“High Boy”).","Full High Traverse around Greeley Bowl, then 1,000+ ft of sustained north-facing steep. The signature line.","High Rustler"],["Ballroom to Main Street.","Greatest-hits lap: open bowl, groomed cruise home.","Main Street"],["Devil's Elbow / Rock 'N Roll.","Blue-ribbon groomers off Sugarloaf and Supreme.","Devil's Elbow"]],
+exp:[["Gunsight.","45° notch off the High T. Tight entry, no bailout.","Gunsight"],["Eddie's High Nowhere.","Rope assist, steep bootpack, 40°+ sustained fall line.","Eddie"],["Collins Face.","Steep chalk and moguls straight under the lift: the locals' proving ground.","Collins Face"]],
+hike:[["Baldy Chutes.","25–40 min bootpack to the 11,068 ft summit. Main Chute: 44°, cornice entry. Opens rarely; drop everything.","Baldy Chute"],["Devil's / East Castle.","Sidestep and bootpack respectively; both in-bounds, both patrolled, both worth it.","Castle"],["True sidecountry","(Grizzly Gulch, Patsey Marley) is backcountry: beacon, partner, forecast, or hire a guide.","Grizzly Gulch"]],
+stash:[["Fred's Trees.","Perfectly spaced conifers by the top of Collins; sheltered snow, great in flat light.","Fred"],["Wildcat trees.","Benches and gullies that hold powder days after Ballroom is tracked.","Wildcat"],["Nina's Curve / Schuss Gully","instead of the Corkscrew choke on the way home.","Nina"]],
+lunch:[["Watson Shelter.","Watson Cafe for the Baldy Smash Burger; Collins Grill upstairs for a proper sit-down.","Watson"],["Alf's Restaurant","at the base of Sugarloaf: pastrami Reuben, chili, sunny deck in Albion Basin.","Alf"],["Baldy Brews","at Collins mid-station for espresso between laps.","Baldy Brews"]],
+apres:[["Peruvian Bar (“P-Dog”)","at Alta Peruvian Lodge: opens 3:30pm, free hot appetizers, cheap pitchers, eccentric decor. The Alta après.","Peruvian"],["Goldminer's Daughter Saloon","at Wildcat base: pizza, pool, open late.","Goldminer"],["Eagle's Nest Lounge","at Rustler Lodge when you want the quiet, fireplace version.","Rustler"]]},
+h:[["High Traverse","Cardio class with a view. Do not stop. Do not look down.","High Traverse"],["Ballroom","Everyone's first run. Tracked by 9:15.","Ballroom"],["Main Street","The commute home. Bring patience.","Main Street"],["Sugarloaf","Where Alta pretends to be a family resort.","Sugarloaf"]]},
+
+{id:"snowbird",name:"Snowbird",place:"Little Cottonwood Canyon, Utah",passes:["ikon","mc"],acc:"#d9531e",
+blurb:"Bigger, steeper, hungrier. A tram to Hidden Peak, three distinct zones, and powder mornings that reward the early and punish the casual. Peruvian Gulch for north-facing steeps, Gad Valley for trees (opens first), Mineral Basin for sunny bowls (opens last, deepest payoff).",
+stats:[["3,240 ft","Vertical"],["2,500","Acres"],["500″","Avg. snowfall"],["7,760 ft","Base"],["11,000 ft","Hidden Peak"]],
+c:[40.5810,-111.6566],bb:[40.548,-111.690,40.590,-111.628],site:"https://www.snowbird.com",
+rules:"Blue and green runs are enforced slow zones. Mineral Basin lifts close early: don't get stranded out back.",
+src:"snowbird.com · Ski Mag",
+t:{pow:[["Tram line early, or don't.","Cirque lines track by 10. Gad Valley opens first; Gadzoom → Gad 2 is the hedge.","Gadzoom"],["Cirque Traverse","when it opens: Great Scott, Silver Fox, Upper Cirque. North-facing, cold, steep.","Cirque Traverse"],["Road to Provo","rope drop off Little Cloud: a whole powder bowl released at once. Be standing there.","Road to Provo"]],
+after:[["Mineral Basin, full send.","Closed in storms, reopens with feet of untracked. Path to Paradise → Bookends; go far.","Path to Paradise"],["Road to Provo, delayed.","Often the last terrain to open, sometimes a day late, always worth it.","Road to Provo"],["High Baldy Traverse","lines and Gad 2 boundary bowls hold snow longest.","High Baldy"]],
+prem:[["Great Scott.","The Bird's signature: Cirque Traverse to a sustained north-facing shot above Peruvian Gulch.","Great Scott"],["Regulator Johnson.","Big, open, fall-line off Little Cloud: the groomed-or-powder cruiser with teeth.","Regulator Johnson"],["Chip's Run.","2.5 miles from Hidden Peak to the base when the legs are done arguing.","Chip's"]],
+exp:[["Silver Fox / Upper & Lower Cirque.","The steepest lift-served shots on the front side.","Silver Fox"],["Gad Chutes & Mach Schnell","off the far Cirque Traverse: west-facing, rowdy, less trafficked.","Mach Schnell"],["S.T.H.","off Gad 2. The name is the review.","S.T.H"]],
+hike:[["Mt. Baldy.","Short hike from the High Baldy Traverse to the main chute: soft snow all season.","Baldy"],["Bookends sidestep.","Ten minutes of work past the rock outcropping for 1,000 ft of face shots.","Bookends"],["Tiger Tail traverse","to the western boundary bowls.","Tiger Tail"],["Backcountry gates","(White Pine, Scottie's) are real backcountry: gear, partner, forecast.","White Pine"]],
+stash:[["Gad 2 trees.","Boundary and Thunder Bowls, Temptation Chutes: north-facing, holds powder all season.","Thunder Bowl"],["Wilbere Bowl & Dalton's Draw","at the far end of the Cirque Traverse, past where most people drop.","Wilbere"],["Trees off Bananas / Election","on Gad 2 for storm-day visibility.","Election"]],
+lunch:[["The Summit","atop Hidden Peak (11,000 ft): Utah's highest restaurant. Eat early or late; noon is a zoo.","Summit"],["The Nest","rebuilt mid-mountain lodge in Gad Valley, new for 2025–26, big patio.","Nest"],["The Forklift","on the plaza deck for a sit-down by the fire; General Gritts deli for grab-and-go between tram laps.","Forklift"]],
+apres:[["Tram Club","(21+, Level 1 Snowbird Center): spicy fries, pool, sports on TV, next to the tram bullwheels. The institution.","Tram Club"],["Birdfeeder","walk-up window on the tram deck: brat, pretzel, beer in the sun.","Birdfeeder"],["Forklift patio","to watch the light go off the Cirque. Leave before 4 or stay for après.","Forklift"]]},
+h:[["Tram","125 people, one shared opinion about the line.","Aerial Tram"],["Chip's Run","Scenic, long, and everyone's legs are screaming by the bottom.","Chip's"],["Mineral Basin","Sun, bowls, and a very long wait if you miss last chair.","Mineral Basin"]]},
+
+{id:"snowbasin",name:"Snowbasin",place:"Ogden Valley, Utah",passes:["ikon","mc"],acc:"#1d5fa8",
+blurb:"The Olympic mountain nobody queues for. 3,000 acres, two gondolas, a tram to the downhill starts, and lodges that out-dress every base lodge in Utah. About 45 minutes from the SLC airport.",
+stats:[["3,000 ft","Vertical"],["3,000","Acres"],["300″+","Avg. snowfall"],["6,450 ft","Base"],["9,465 ft","Allen Peak"]],
+c:[41.2160,-111.8569],bb:[41.180,-111.900,41.235,-111.830],site:"https://www.snowbasin.com",
+rules:"Restricted-access terrain is gates-only, and only when open. Strawberry in a storm is a whiteout: ski trees or John Paul.",
+src:"snowbasin.com · mountaincollective.com",
+t:{pow:[["Strawberry first, if you can see.","Gondola to Elk Ridge; Gun Tower and Twist & Shout trees when the bowl whites out.","Strawberry"],["John Paul Bowl.","North-facing and cold: powder holds here days after the sunny side is tracked.","John Paul"],["Middle Bowl laps.","Moose Mound and Sweet Revenge off Middle Bowl Express: steep, short, repeatable.","Middle Bowl"]],
+after:[["Sister's Bowl gates.","Patrol opens them late after control work; exit via WFO to Last Chance.","Sister"],["Lone Tree.","Traverse and short bootpack above Middle Bowl Cirque into chutes nobody lapped yesterday.","Lone Tree"],["No Name.","Gated hike-to steeps on the far right of the map, below the Allen Peak tram.","No Name"]],
+prem:[["Grizzly Downhill.","The 2002 men's Olympic course from the Allen Peak tram start house. Sustained and serious.","Grizzly"],["Wildflower Downhill.","The women's course beside it: same tram, slightly kinder pitch.","Wildflower"],["Main Street.","Upper to Lower, top-to-bottom groomer off Strawberry and DeMoisy. The cruiser lap.","Main Street"]],
+exp:[["Grizzly / Wildflower steeps.","Olympic pitch with no race netting and no grooming guarantee.","Grizzly"],["Lone Tree chutes.","The most storied hike-to line in Utah outside the Cottonwoods.","Lone Tree"],["No Name & Mt. Ogden Bowl.","Restricted-access gates only: enter when patrol says open.","Ogden Bowl"]],
+hike:[["No Name gates.","Short hike, long fall line, exit toward the base. Watch the boundary ropes.","No Name"],["Lone Tree bootpack.","Ten minutes of work buys the best snow on the mountain.","Lone Tree"],["Mt. Ogden sidecountry","is real avalanche terrain: beacon, partner, forecast, or don't go.","Ogden"]],
+stash:[["Strawberry glades.","Trees off Elk Ridge shelter snow and give reference points in a storm.","Elk Ridge"],["Powderhound Bowl","off the slow Porcupine lift: the ride up is why it's untracked.","Porcupine"],["Becker / Wildcat trees.","Low, sheltered, and ignored by everyone heading for the gondolas.","Becker"]],
+lunch:[["Needles Lodge","atop the Needles Gondola; The Overlook inside it is 21+, full bar, fireplace.","Needles"],["John Paul Lodge.","Bavarian fare, waffle bar, and the best view in the resort. Closes 3pm.","John Paul Lodge"],["Earl's Lodge","at the base: station-style servery under chandeliers. No on-mountain lodging, all lodge.","Earl"]],
+apres:[["Cinnabar","in Earl's Lodge: fondue, cocktails, live music on weekends. The resort après.","Earl"],["Shooting Star Saloon,","Huntsville: Utah's oldest bar (1879), cash only, Star Burger on the drive out.",""],["The Overlook","for one 21+ drink up high, then download the Needles Gondola.","Needles"]]},
+h:[["Grizzly","Olympic downhill. You are not an Olympian.","Grizzly"],["Earl's Lodge","Chandeliers. In a ski lodge. Wear your good helmet.","Earl"],["Porcupine","Slowest chair, best snow. Coincidence? No.","Porcupine"]]},
+
+{id:"bigsky",name:"Big Sky",place:"Madison Range, Montana",passes:["ikon","mc"],acc:"#b5651d",
+blurb:"Biggest Skiing in America, and it skis like it. Four peaks, a tram to Lone Peak, and more terrain than a long weekend can dent. Ski or board; both welcome.",
+stats:[["4,350 ft","Vertical"],["5,850","Acres"],["400″","Avg. snowfall"],["6,800 ft","Base"],["11,166 ft","Lone Peak"]],
+c:[45.2850,-111.4010],bb:[45.245,-111.500,45.320,-111.360],site:"https://www.bigskyresort.com",
+rules:"Tram rides are NOT included with Mountain Collective: enable Autocharge ($10–$40+ per ride) before you queue.",
+src:"bigskyresort.com · mountaincollective.com",
+t:{pow:[["First tram to Liberty Bowl.","The 75-person Lone Peak Tram (new Dec 2023) ends the old hour-long line; the bowl is summit-to-base.","Liberty Bowl"],["Challenger laps.","Fixed-grip, wind-scoured, steep trees: the locals' powder chair.","Challenger"],["Dakota / Lone Tree trees","when it's dumping or flat light. The South Face holds visibility longest.","Dakota"]],
+after:[["Headwaters bootpack.","Knife-edge ridge: Three Forks loads on S-SW wind, A-Z Chutes on N-NW.","Headwaters"],["Big Couloir","when patrol opens it: often a day late, always the headline.","Big Couloir"],["Moonlight side.","Six Shooter and Madison terrain hold snow after the front side is tracked.","Six Shooter"]],
+prem:[["Liberty Bowl, top to bottom.","Tram summit to Mountain Village: the full 4,350 ft in one run.","Liberty Bowl"],["Elk Park Ridge.","Ramcharger 8 to the wide Andesite groomer you can see from the road. First-chair corduroy.","Elk Park"],["Calamity Jane.","The other Andesite classic: long, consistent, made for big GS turns.","Calamity Jane"]],
+exp:[["Big Couloir.","~50° entry, ~1,500 vertical ft. Partner, avalanche gear, patrol sign-in at the summit; released in pairs.","Big Couloir"],["Dictator Chutes, Marx, Lenin.","Tram-served steeps off the summit ridge, no hike required.","Marx"],["The Gullies / North Summit Snowfield.","High-exposure lines for when the couloir is closed.","North Summit"]],
+hike:[["Headwaters & A-Z Chutes.","Bootpack the ridge; pick your chute by wind direction.","A-Z"],["Bonecrusher Hiking Area","off the Bowl for short hikes and untracked fall lines.","Bonecrusher"],["Beehive Basin gates","are true sidecountry: beacon, partner, forecast, and a plan out.","Beehive"]],
+stash:[["Dakota trees.","Glades beside Liberty Bowl that reload with every wind event.","Dakota"],["Bavarian Forest to Hippy Highway","on the traverse toward Shedhorn: ski it, don't just pass through.","Bavarian Forest"],["Chicken Head Bowl / Yellow Mule trees","off Shedhorn, far from the tram crowds.","Yellow Mule"]],
+lunch:[["Everett's 8800","atop Ramcharger 8: sit-down, Lone Peak in the window. Reserve ahead.","Everett"],["Shedhorn Grill.","Yurt and sunny deck on the South Face; chili and local beer.","Shedhorn"],["Vista Hall","food hall at the base for the group; Headwaters Grille on the Madison side.","Vista Hall"]],
+apres:[["Montana Jack","in Mountain Village: burgers, 30 taps, live music. The default après.","Montana Jack"],["Scissorbills Saloon.","Small, privately owned, locals' room above the village.","Scissorbills"],["Carabiner Lounge","(Summit Hotel) for fireplace cocktails; Beehive Basin Brewery in the meadow on the drive home.","Carabiner"]]},
+h:[["Lone Peak Tram","Worth it. Also: check your Autocharge.","Lone Peak Tram"],["Big Couloir","Sign in, sign out, call your mom.","Big Couloir"],["Andesite","Where everyone who isn't on the tram is.","Andesite"]]},
+
+{id:"mammoth",name:"Mammoth Mountain",place:"Eastern Sierra, California",passes:["ikon"],acc:"#c0392b",draft:true,
+blurb:"A volcano with a long season. Huge snowfall years, a gondola to the 11,053 ft summit and wide bowls that ski into early summer.",
+stats:[["3,100 ft","Vertical"],["3,500","Acres"],["~400″","Avg. snowfall"],["7,953 ft","Base"],["11,053 ft","Summit"]],
+c:[37.6510,-119.0270],bb:[37.610,-119.080,37.670,-118.980],site:"https://www.mammothmountain.com",
+rules:"Summit terrain opens late after wind and control work. The upper mountain can be scoured; snow is softest on the lee sides.",
+src:"mammothmountain.com",
+t:{pow:[["Trees first.","Cloud Nine and Eagle trees hold visibility when the summit is closed for wind.","Cloud Nine"],["Cornice Express.","When it spins, the bowls above it are the morning's first big lap.","Cornice"]],
+after:[["Summit when the gondola opens.","Climax and Hangman's Hollow are often the last to open, and the payoff.","Climax"],["Back side.","Dave's Run off Chair 14 holds snow and sun.","Dave's"]],
+prem:[["Cornice Bowl.","The classic open bowl.","Cornice Bowl"],["Stump Alley.","The long, fast groomer cruise.","Stump Alley"]],
+exp:[["Hangman's Hollow & Climax.","Steep summit chutes off the top of the gondola.","Hangman"],["Dropout Chutes.","Narrow, rocky, committing.","Dropout"]],
+hike:[["Mostly lift-served.","The big terrain is reached by lifts. Anything past the ropes is backcountry: beacon, partner, forecast.",""]],
+stash:[["High Five trees.","Sheltered glades away from the main base.","High Five"],["Eagle trees.","Ignored by the crowds heading up the gondola.","Eagle"]],
+lunch:[["McCoy Station","mid-mountain food court; Parallax upstairs for a sit-down.","McCoy"],["Top of the Sierra","at the summit gondola station: the view is the point.","Top of the Sierra"]],
+apres:[["Mammoth Brewing Co.","in the Village.","Mammoth Brewing"],["Clocktower Cellar","for the old-school basement pub.","Clocktower"]]},
+h:[["Gondola","Summit views. Summit wind. Bring the face mask.","Panorama Gondola"],["Broadway","Ski school's catwalk to everywhere.","Broadway"]]},
+
+{id:"vail",name:"Vail",place:"Gore Range, Colorado",passes:["epic"],acc:"#2c4b8c",draft:true,
+blurb:"Front side groomers, seven Back Bowls and the glades of Blue Sky Basin. Bring a plan; this place is huge.",
+stats:[["3,450 ft","Vertical"],["5,317","Acres"],["~350″","Avg. snowfall"],["8,120 ft","Base"],["11,570 ft","Summit"]],
+c:[39.6061,-106.3550],bb:[39.570,-106.430,39.650,-106.300],site:"https://www.vail.com",
+rules:"Slow zones are enforced on the front side. East Vail is out of bounds and real avalanche terrain.",
+src:"vail.com",
+t:{pow:[["Back Bowls when they open.","Sun Down and Sun Up Bowls are the classic powder morning.","Sun Down"],["Highline.","Steep bumps and trees off Chair 10 while everyone waits for the bowls.","Highline"]],
+after:[["Blue Sky Basin.","Gladed and north-facing; holds snow longer than the bowls.","Blue Sky"],["China Bowl & Siberia.","Farther out, softer longer.","China Bowl"]],
+prem:[["Riva Ridge.","The long front-side classic, top to village.","Riva Ridge"],["Sun Down Bowl.","Open bowl skiing at scale.","Sun Down"]],
+exp:[["Prima Cornice.","Steep front-side double black.","Prima"],["Blue Ox & Highline.","Big bumps, steep pitch.","Blue Ox"]],
+hike:[["Mostly lift-served.","Gates to East Vail lead to backcountry: beacon, partner, forecast.",""]],
+stash:[["Game Creek Bowl.","Often quiet compared with the front side.","Game Creek"],["Mongolia Bowl.","At the very back; worth the surface lift.","Mongolia"]],
+lunch:[["Two Elk Lodge","between China Bowl and Blue Sky Basin.","Two Elk"],["Wildwood","smokehouse at the top of Chair 3.","Wildwood"]],
+apres:[["The Red Lion","in Vail Village.","Red Lion"],["Pepi's","at Gasthof Gramshammer.","Pepi"]]},
+h:[["Mid-Vail","Every ski school in Colorado, at once.","Mid-Vail"],["Back Bowls","Seven bowls, one cat track out.","Sun Up"]]},
+
+{id:"parkcity",name:"Park City Mountain",place:"Wasatch Back, Utah",passes:["epic"],acc:"#0b6e4f",draft:true,
+blurb:"Two mountains joined by a gondola, more lifts than anywhere in the US and a historic Main Street you can ski into.",
+stats:[["3,226 ft","Vertical"],["7,300","Acres"],["~355″","Avg. snowfall"],["6,800 ft","Base"],["10,026 ft","Jupiter Peak"]],
+c:[40.6514,-111.5080],bb:[40.620,-111.610,40.710,-111.490],site:"https://www.parkcitymountain.com",
+rules:"Hike-to terrain is accessed through gates only when open. The Quicksilver Gondola links the two sides; know when it closes.",
+src:"parkcitymountain.com",
+t:{pow:[["Jupiter Bowl.","The old-school chair to the best steep powder on the Park City side.","Jupiter"],["McConkey's.","Open bowl and trees right after Jupiter.","McConkey"]],
+after:[["Ninety Nine 90.","Canyons side, high and steep; holds snow.","Ninety Nine 90"],["Dreamscape trees.","Quiet, mellow glades on the Canyons side.","Dreamscape"]],
+prem:[["Jupiter Bowl to Thaynes.","The classic top-to-bottom expert lap.","Jupiter"],["Home Run.","The long cruise down to the base.","Home Run"]],
+exp:[["Jupiter Bowl chutes.","Six Bells, Portuguese Gap: steep and rocky.","Portuguese"],["Pinecone Ridge.","Steep Canyons-side lines.","Pinecone"]],
+hike:[["Jupiter Peak bootpack","to Scott's Bowl and Puma Bowl when the gate is open.","Scott"],["Pinecone Ridge gate.","Short hike for untracked turns.","Pinecone"]],
+stash:[["Thaynes Canyon trees.","Sheltered and skipped by the Jupiter crowd.","Thaynes"],["Dreamcatcher glades.","Canyons-side trees for flat light.","Dreamcatcher"]],
+lunch:[["Mid-Mountain Lodge","in a historic mining building.","Mid-Mountain"],["Cloud Dine","at the top of the Orange Bubble Express.","Cloud Dine"]],
+apres:[["High West Saloon","on Park Avenue: ski-in via the Town Lift.","High West"],["No Name Saloon","on Main Street.","No Name"]]},
+h:[["Quicksilver Gondola","The bridge between two different ski days.","Quicksilver"],["Town Lift","Ski down to a whiskey bar. That's the whole review.","Town Lift"]]}
+];
+/* The other 17 Mountain Collective resorts, from the Mountain Collective Inside Track pages */
+const MC=[{"id":"aspen","name":"Aspen Snowmass","place":"Colorado","reg":"Rockies & Sierra","passes":["ikon","mc"],"acc":"#1f5f8b","blurb":"Ajax · Highlands · Buttermilk · Snowmass.","stats":[["4,406 ft","Vertical Snowmass"],["5,517","Acres total"],["~300″","Avg. snowfall"],["7,870–12,510 ft","Elevation"],["ASE 15 min","From the airport"]],"c":[39.2084,-106.949],"bb":[39.13,-107.0,39.23,-106.8],"site":"https://www.aspensnowmass.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Highlands Bowl (Highlands)","cat to the ridge, bootpack the spine; the best inbounds powder in Colorado, if patrol opens it.","Highlands Bowl"],["Burnt Mountain / Long Shot (Snowmass)","gladed, ungroomed, holds snow for days; Elk Camp gondola.","Burnt Mountain"]],"prem":[["Ruthie's Run (Ajax)","the classic top-to-town groomer, World Cup pitch.","Ruthie's Run"],["Sheer Bliss (Snowmass)","2,400 ft of fall-line cruiser under the Cirque.","Sheer Bliss"]],"hike":[["Highlands Bowl bootpack","30–45 min from Loge Peak lift; ski patrol gates only, stay inbounds.","Highlands Bowl"],["Burnt Mountain gate (Snowmass)","short hike into glades, exits to Two Creeks.","Burnt Mountain"]],"lunch":[["Cloud Nine Alpine Bistro (Highlands)","fondue at 10,900 ft; book ahead, champagne optional.","Cloud Nine Alpine Bistro"],["Ajax Tavern (Ajax base)","truffle fries and people-watching at the gondola.","Ajax Tavern"]],"after":[["Hanging Valley Wall (Snowmass)","steep chutes off Cirque poma, often opens late.","Hanging Valley Wall"],["Olympic Bowl (Highlands)","north-facing trees skiers forget once the Bowl is tracked.","Olympic Bowl"]],"exp":[["Highlands Bowl G-Zones","45°+ chutes; hike higher for fewer tracks.","Highlands Bowl G-Zones"],["Face of Bell (Ajax)","bumps, cliffs and the famous Bell Mountain traverse.","Face of Bell"]],"stash":[["Deep Temerity trees (Highlands)","steep glades off Loge Peak, rarely busy.","Deep Temerity"],["Powderhorn / Sam's Knob trees (Snowmass)","locals' lap when Cirque is wind-scoured.","Powderhorn"]],"apres":[["39 Degrees / Sky Hotel (Aspen)","pool-deck scene a block from Ajax base.","39 Degrees"],["J-Bar, Hotel Jerome","the historic Aspen watering hole since 1889.","J-Bar"]]},"h":[["Highlands Bowl","A free StairMaster with a view of the Maroon Bells.","Highlands Bowl"],["Ruthie's Run","Fur coats on the gondola, bumps under it.","Ruthie"]]},{"id":"sunvalley","name":"Sun Valley","place":"Idaho","reg":"Rockies & Sierra","passes":["ikon","mc"],"acc":"#c9952b","blurb":"Bald Mountain & Dollar Mountain, Ketchum.","stats":[["3,400 ft","Vertical"],["2,154","Acres"],["~220″","Avg. snowfall"],["5,750–9,150 ft","Elevation"],["SUN 20 min","From the airport"]],"c":[43.66,-114.4],"bb":[43.63,-114.44,43.7,-114.34],"site":"https://www.sunvalley.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Seattle Ridge bowls","Sunnyside and Mayday; first gondola up, traverse right for untracked.","Seattle Ridge"],["Warm Springs side","Greyhawk and Hemingway hold cold snow longest.","Warm Springs side"]],"prem":[["Limelight","Sun Valley's signature: 3,100 ft of perfectly pitched groomer.","Limelight"],["Warm Springs","top-to-bottom cruiser, the longest sustained pitch in Idaho.","Warm Springs"]],"hike":[["No true hike-to inbounds","Baldy is lift-served wall to wall; gates lead to serious backcountry (guide advised).","No true -to inbounds"],["Traverse to Sunnyside Bowl","short sidestep for fresh lines.","to Sunnyside Bowl"]],"lunch":[["The Roundhouse","1939 lodge mid-Baldy, fondue and views; gondola access.","The Roundhouse"],["Seattle Ridge Day Lodge","pizza and sun deck at 8,800 ft.","Seattle Ridge Day Lodge"]],"after":[["Frenchman's / Limelight trees","shaded glades off the Challenger lift.","Frenchman's"],["College / Upper College","steep, bumped, overlooked by groomer crowds.","College"]],"exp":[["Exhibition / International","race-pitch steeps off Lookout, often icy-fast.","Exhibition"],["Mayday Bowl","double-black bowl skiing off Seattle Ridge.","Mayday Bowl"]],"stash":[["Christmas trees","glades between Christmas and Ridge runs.","Christmas"],["Lower Frenchman's","protected trees when wind strips the bowls.","Lower Frenchman's"]],"apres":[["Duchin Lounge, Sun Valley Lodge","live music, old-school glamour.","Duchin Lounge"],["Grumpy's (Ketchum)","burgers, schooners of beer, zero pretension.","Grumpy's"]]},"h":[["Limelight","Corduroy so perfect it feels like cheating.","Limelight"],["The Roundhouse","Fondue before noon is allowed here.","Roundhouse"]]},{"id":"jackson","name":"Jackson Hole","place":"Wyoming","reg":"Rockies & Sierra","passes":["ikon","mc"],"acc":"#0a7b83","blurb":"Teton Village.","stats":[["4,139 ft","Vertical"],["2,500","Acres"],["~459″","Avg. snowfall"],["6,311–10,450 ft","Elevation"],["JAC 35 min","From the airport"]],"c":[43.5875,-110.8279],"bb":[43.56,-110.9,43.615,-110.81],"site":"https://www.jacksonhole.com","pn":"RESERVATIONS REQUIRED for Mountain Collective passholders — book lift reservations in advance via Jackson Hole.","src":"Mountain Collective Inside Track","t":{"pow":[["Aerial Tram to Rendezvous Bowl","first box, ski the bowl before Corbet's queue forms.","Aerial Tram to Rendezvous Bowl"],["Hobacks","3,000 ft of south-facing powder fields; go early before sun crusts them.","Hobacks"]],"prem":[["Rendezvous Bowl to Laramie Bowl","the full tram lap, Jackson in one run.","Rendezvous Bowl to Laramie Bowl"],["Apres Vous groomers","Werner and Moran, best corduroy on the mountain.","Apres Vous groomers"]],"hike":[["Headwall / Casper Bowl hike","bootpack from the tram summit for Cody Peak views.","Headwall"],["Rock Springs gate","backcountry gate to Teton Pass terrain; beacon, partner, know-how required.","Rock Springs"]],"lunch":[["Piste Mountain Bistro","top of the gondola, sit-down with Teton views.","Piste Mountain Bistro"],["Corbet's Cabin","tram-summit waffles at 10,450 ft.","Corbet's Cabin"]],"after":[["Casper Bowl trees","shaded glades off Casper lift hold soft snow.","Casper Bowl"],["Saratoga Bowl","hike/traverse off Sublette for late-opening lines.","Saratoga Bowl"]],"exp":[["Corbet's Couloir","the famous 20-ft mandatory air entry; only when patrol drops the rope.","Corbet's Couloir"],["Expert Chutes / Tower Three Chute","steep, narrow, off Thunder lift.","Expert"]],"stash":[["Paintbrush / Dick's Ditch","playful gully skiing off Apres Vous.","Paintbrush"],["Bivouac trees","sheltered glades between Thunder and Sublette.","Bivouac"]],"apres":[["Mangy Moose (Teton Village)","the legendary Jackson après institution.","Mangy Moose"],["The Spur","craft cocktails and nachos in the village.","The Spur"]]},"h":[["Aerial Tram","Long line, short ride, steep consequences.","Aerial Tram"],["Corbet's","Ten seconds of courage, a lifetime of telling people about it.","Corbet"]]},{"id":"targhee","name":"Grand Targhee","place":"Wyoming","reg":"Rockies & Sierra","passes":["mc"],"acc":"#2b7a3d","blurb":"Alta, Teton Valley (west side of the Tetons).","stats":[["2,270 ft","Vertical"],["2,602","Acres"],["~500″","Avg. snowfall"],["7,851–10,000 ft","Elevation"],["JAC 1 hr 15","From the airport"]],"c":[43.7896,-110.9578],"bb":[43.76,-110.99,43.81,-110.91],"site":"https://www.grandtarghee.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Dreamcatcher lift, Fred's Mountain","wide-open powder fields, no Jackson crowds.","Dreamcatcher"],["Sacajawea lift trees","gladed powder laps, first chair is worth it.","Sacajawea"]],"prem":[["Wild Willie / Shoshone","long groomed cruisers off Dreamcatcher.","Wild Willie"],["Chief Joseph Bowl","big open bowl, the Targhee postcard run.","Chief Joseph Bowl"]],"hike":[["Mary's Nipple hike","20-min bootpack from Dreamcatcher summit; 360° Teton views.","Mary's Nipple"],["Cat skiing, Peaked Mountain","guided powder cat, book ahead; some of the best value in the Tetons.","Cat skiing"]],"lunch":[["Branding Iron Grill","base lodge sit-down, bison burgers.","Branding Iron Grill"],["Wild Bill's","quick slope-side stop at the base.","Wild Bill's"]],"after":[["Peaked Mountain","north-facing chutes and trees stay cold.","Peaked Mountain"],["Blackfoot lift","mellow glades that reload with wind-blown snow.","Blackfoot"]],"exp":[["Peaked Mountain chutes","steepest lift-served lines on the west side.","Peaked Mountain"],["Toilet Bowl / Good, Bad & Ugly","short, steep, named honestly.","Toilet Bowl"]],"stash":[["Medicine Wheel trees","tight glades off Sacajawea.","Medicine Wheel"],["North Woods","sheltered trees when Fred's is wind-affected.","North Woods"]],"apres":[["The Trap Bar","Targhee's beloved base bar, live music, nachos.","The Trap Bar"],["Colter's Creek / Driggs bars","20 min down the hill for a small-town night.","Colter's Creek"]]},"h":[["Fred's Mountain","Where the snow went while Jackson got the press.","Dreamcatcher"],["Chief Joseph Bowl","The postcard. Also the fog machine.","Chief Joseph"]]},{"id":"taos","name":"Taos Ski Valley","place":"New Mexico","reg":"Rockies & Sierra","passes":["ikon","mc"],"acc":"#b0412e","blurb":"Sangre de Cristo Mountains.","stats":[["3,281 ft","Vertical"],["1,294","Acres"],["~300″","Avg. snowfall"],["9,207–12,481 ft","Elevation"],["SAF 1 hr 30","From the airport"]],"c":[36.596,-105.4545],"bb":[36.56,-105.48,36.61,-105.43],"site":"https://www.skitaos.com","pn":"Activate your Mountain Collective pass online before arrival, then pick up at a resort pick-up box.","src":"Mountain Collective Inside Track","t":{"pow":[["Kachina Peak (lift 4)","if the Kachina lift spins after a storm, Main Street is first.","Kachina Peak"],["West Basin Ridge","hike the ridge for Stauffenberg and the Wild West glades.","West Basin Ridge"]],"prem":[["Longhorn / Porcupine","classic Taos groomers off lift 2.","Longhorn"],["White Feather","mellow top-to-bottom cruiser with Kachina views.","White Feather"]],"hike":[["Kachina Peak hike","when lift 4 is closed, 45-min bootpack to 12,481 ft.","Kachina Peak"],["Highline & West Basin ridges","Taos is a hiker's mountain; gates open as patrol clears them.","Highline & West Basin ridges"]],"lunch":[["The Bavarian","German lodge at the base of lift 4, brats and beer.","The Bavarian"],["192 at The Blake","upscale base-area dining.","192 at The Blake"]],"after":[["Highline Ridge","hike-to chutes (Tresckow, Patton) open progressively.","Highline Ridge"],["Hunziker Bowl trees","shaded, steep, hold snow.","Hunziker Bowl"]],"exp":[["Al's Run","the famous 1,800-ft mogul face under lift 1.","Al's Run"],["Stauffenberg","narrow, steep chute off West Basin Ridge.","Stauffenberg"]],"stash":[["Ernie's / North American trees","glades off lift 2 locals lap quietly.","Ernie's"],["Castor / Pollux","short steep shots off the ridge traverse.","Castor"]],"apres":[["St. Bernard (Edelweiss)","old Taos ski bum bar, fireplace, stories.","St. Bernard"],["Rhoda's / Martini Tree","base-area drinks under Kachina.","Rhoda's"]]},"h":[["Al's Run","A mogul exam, graded by everyone on lift 1.","Al's Run"],["Kachina Peak","12,481 ft. Your lungs filed a complaint.","Kachina"]]},{"id":"sugarbowl","name":"Sugar Bowl","place":"California","reg":"Rockies & Sierra","passes":["mc"],"acc":"#2a6fb5","blurb":"Donner Summit, Lake Tahoe.","stats":[["1,500 ft","Vertical"],["1,650","Acres"],["~500″","Avg. snowfall"],["6,883–8,383 ft","Elevation"],["RNO 45 min","From the airport"]],"c":[39.3047,-120.3355],"bb":[39.28,-120.37,39.32,-120.3],"site":"https://www.sugarbowl.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Mt. Lincoln (Lincoln Express)","The Palisades and Disney bowl first thing.","Mt. Lincoln"],["Judah side trees","sheltered glades when Lincoln is on wind hold.","Judah side"]],"prem":[["Disney to Judah","cross-mountain cruiser over the summit ridge.","Disney to Judah"],["Christmas Tree Lane","mellow groomer with Donner Lake views.","Christmas Tree Lane"]],"hike":[["Mt. Lincoln summit hike","short bootpack from Lincoln Express top.","Mt. Lincoln summit"],["Roller Pass / backcountry gates","Donner Summit touring; avalanche gear and partner essential.","Roller Pass"]],"lunch":[["Judah Lodge","base lodge cafeteria with summit views.","Judah Lodge"],["Mid-Mountain Lodge","ski-in stop at the Disney/Lincoln junction.","Mid-Mountain Lodge"]],"after":[["Crow's Peak / Mt. Judah","north-facing trees reload.","Crow's Peak"],["Silver Belt","historic race gully, bumps and powder pockets.","Silver Belt"]],"exp":[["The Palisades","Sugar Bowl's signature steep chutes off Lincoln.","The Palisades"],["Donald Duck / Disney Nose","cliff bands, check patrol openings.","Donald Duck"]],"stash":[["East Face trees","quiet glades off the Judah side.","East Face"],["Hidden Gully","named for a reason, off Mt. Disney.","Hidden Gully"]],"apres":[["Belt Room Bar (Judah Lodge)","slope-side beers, local crowd.","Belt Room Bar"],["Truckee (15 min)","Moody's and the downtown bar strip.","Truckee"]]},"h":[["Mt. Lincoln","On wind hold. Again.","Lincoln"],["Silver Belt","Old race gully, new excuses.","Silver Belt"]]},{"id":"revelstoke","name":"Revelstoke","place":"British Columbia","reg":"Canada West","passes":["ikon","mc"],"acc":"#c8102e","blurb":"Selkirk Mountains.","stats":[["5,620 ft","Vertical · most in N. America"],["3,121","Acres"],["~413″","Avg. snowfall"],["1,680–7,300 ft","Elevation"],["YLW 2 hr 30","From the airport"]],"c":[50.9583,-118.1634],"bb":[50.9,-118.2,50.98,-118.06],"site":"https://www.revelstokemountainresort.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["North Bowl","hike the bootpack from Stoke chair; huge alpine powder field.","North Bowl"],["Greely Bowl","traverse from the Ripper, untracked for hours.","Greely Bowl"]],"prem":[["The Last Spike","9.5-mile top-to-bottom cruiser, longest in Canada.","The Last Spike"],["Critical Path","groomed fall-line off the Stoke chair.","Critical Path"]],"hike":[["Sub Peak / North Bowl bootpack","15-min hike for the best lines on the mountain.","Sub Peak"],["MacKenzie Outpost gates","cat-skiing and backcountry access; guided only unless expert.","MacKenzie Outpost"]],"lunch":[["MacKenzie Outpost","mid-mountain lodge at the gondola top.","MacKenzie Outpost"],["Rockford (base)","sit-down grill in the village.","Rockford"]],"after":[["Ripper chair trees","gladed laps that keep reloading.","Ripper chair"],["South Bowl / Separate Reality","delayed openings reward patience.","South Bowl"]],"exp":[["Kill the Banker","steep, tight, leg-burning tree chute.","Kill the Banker"],["Devil's Club / Vertigo","double-black fall-line off the gondola.","Devil's Club"]],"stash":[["Glades of Glory","Ripper-side trees locals guard.","of Glory"],["Stellar Chair zone","lower-mountain trees when alpine is socked in.","Stellar Chair"]],"apres":[["Revelstoke town (10 min)","Village Idiot and River City Pub.","Revelstoke town"],["Base village bars","slope-side pints under Mt. MacKenzie.","Base village bars"]]},"h":[["The Last Spike","9.5 miles. Your thighs will remember every one.","Last Spike"],["Kill the Banker","The name is a warning, not a suggestion.","Kill the Banker"]]},{"id":"sunpeaks","name":"Sun Peaks","place":"British Columbia","reg":"Canada West","passes":["mc"],"acc":"#e08a1e","blurb":"near Kamloops.","stats":[["2,894 ft","Vertical"],["4,270","Acres"],["~237″","Avg. snowfall"],["3,930–6,824 ft","Elevation"],["YKA 45 min","From the airport"]],"c":[50.8833,-119.8869],"bb":[50.86,-119.94,50.91,-119.85],"site":"https://www.sunpeaksresort.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Tod Mountain summit","Crystal chair bowls, dry Interior BC powder.","Tod Mountain summit"],["Morrisey side","gladed runs (Sticks, Intimidator) away from crowds.","Morrisey side"]],"prem":[["5 Mile","top-to-village cruiser, Sun Peaks' signature.","5 Mile"],["Cahilty / Exhibition","groomed fall-line off Sunburst.","Cahilty"]],"hike":[["Gil's hike","bootpack above Crystal chair to Gil's Bowl; guided/cat options too.","Gil's"],["West Bowl traverse","short hike, big payoff.","West Bowl"]],"lunch":[["Sunburst Lodge","mid-mountain, cinnamon buns famous.","Sunburst Lodge"],["Masa's Bar + Grill","village-base lunch and après.","Masa's Bar + Grill"]],"after":[["Burfield chair trees","long, quiet gladed laps.","Burfield chair"],["West Bowl","hike/traverse off Tod for late powder.","West Bowl"]],"exp":[["Headwalls (Tod)","steep alpine chutes above the village.","Headwalls"],["Intimidator (Morrisey)","steep glade, aptly named.","Intimidator"]],"stash":[["Chute / Lone Fir trees","Sundance-side glades.","Chute"],["Homesteader trees","Morrisey glades that stay soft.","Homesteader"]],"apres":[["Bottoms Bar & Grill","village après staple.","Bottoms Bar & Grill"],["Morrisey's Public House","Irish pub in the village core.","Morrisey's Public House"]]},"h":[["5 Mile","Five miles of cruising and one long catwalk of truth.","5 Mile"],["Intimidator","It mostly is.","Intimidator"]]},{"id":"panorama","name":"Panorama","place":"British Columbia","reg":"Canada West","passes":["mc"],"acc":"#5b3f8c","blurb":"Purcell Mountains, near Invermere.","stats":[["4,265 ft","Vertical"],["2,975","Acres"],["~197″","Avg. snowfall"],["3,773–8,038 ft","Elevation"],["YXC 2 hr","From the airport"]],"c":[50.46,-116.238],"bb":[50.43,-116.29,50.48,-116.21],"site":"https://www.panoramaresort.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Taynton Bowl","former heli-ski terrain, huge ungroomed bowl off Summit chair.","Taynton Bowl"],["Extreme Dream Zone","steep chutes in Taynton when patrol opens them.","Extreme Dream"]],"prem":[["Old Timer / View of 1,000 Peaks","top-to-bottom groomer, Purcell views.","Old Timer"],["Schober's Dream","long cruiser down the front side.","Schober's Dream"]],"hike":[["Taynton Bowl hikes","bootpack ridges for untracked entries.","Taynton Bowl hikes"],["Monster X cat skiing","guided cat in Taynton-adjacent terrain.","Monster X cat skiing"]],"lunch":[["Summit Hut","fondue and views at 7,900 ft; book ahead.","Summit Hut"],["Elkhorn Cabin","mid-mountain warming hut lunch.","Elkhorn Cabin"]],"after":[["Sun Bowl","mellow powder bowl off the Champagne Express.","Sun Bowl"],["Outback Ridge trees","glades that hold cold snow.","Outback Ridge"]],"exp":[["Extreme Dream Zone chutes","double-black, hike-in entries.","Extreme Dream"],["Stumbock's / Devil's Drop","steep front-side fall line.","Stumbock's"]],"stash":[["Founders Ridge trees","quiet glades off Summit.","Founders Ridge"],["Toilet Bowl","short, steep, overlooked.","Toilet Bowl"]],"apres":[["T-Bar & Grill","base-area après institution.","T-Bar & Grill"],["Wildlife Distillery (Invermere)","20 min down the valley.","Wildlife Distillery"]]},"h":[["Taynton Bowl","Hike in, ski out, tell everyone at the T-Bar.","Taynton"],["Toilet Bowl","Named honestly, skied enthusiastically.","Toilet Bowl"]]},{"id":"lakelouise","name":"Lake Louise","place":"Alberta","reg":"Canada West","passes":["ikon","mc"],"acc":"#1d6fa3","blurb":"Banff National Park.","stats":[["3,250 ft","Vertical"],["4,200","Acres"],["~180″","Avg. snowfall"],["5,400–8,650 ft","Elevation"],["YYC 2 hr","From the airport"]],"c":[51.4419,-116.1622],"bb":[51.42,-116.2,51.48,-116.1],"site":"https://www.skilouise.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Back Bowls","Whitehorn & Paradise — first Summit Platter, traverse far.","Back"],["Larch area","tree powder when bowls are wind-scoured.","Larch"]],"prem":[["Men's Downhill","World Cup course, groomed to perfection.","Men's Downhill"],["Upper Wiwaxy","scenic cruiser with glacier views.","Upper Wiwaxy"]],"hike":[["Whitehorn hike","bootpack above Summit Platter for the top lines.","Whitehorn"],["Boomerang / back-bowl traverses","sidestep further, ski fresher.","Boomerang"]],"lunch":[["Whitehorn Bistro","fine dining at 6,700 ft, book ahead.","Whitehorn Bistro"],["Lodge of Ten Peaks","base cafeteria, fast and warm.","Lodge of Ten Peaks"]],"after":[["ER chutes (Eagle Ridge)","numbered chutes open progressively.","ER"],["Ptarmigan trees","sheltered glades mid-mountain.","Ptarmigan"]],"exp":[["Whitehorn II / ER 3-7","steep back-bowl chutes, avalanche-controlled.","Whitehorn II"],["Summit Platter headwall","the classic Louise steep lap.","Summit Platter headwall"]],"stash":[["Old Ptarmigan trees","locals' glades off Ptarmigan chair.","Old Ptarmigan"],["Rock Garden","playful terrain off the back side.","Rock Garden"]],"apres":[["Powder Keg Lounge","base lodge après with live music.","Powder Keg Lounge"],["Banff town (45 min)","the full bar strip; SkiBig3 shuttle.","Banff town"]]},"h":[["Back Bowls","The view is the reason you'll stop every 50 yards.","Back Bowls"],["Men's Downhill","World Cup pitch, your-cup speed.","Men's Downhill"]]},{"id":"sunshine","name":"Banff Sunshine","place":"Alberta","reg":"Canada West","passes":["ikon","mc"],"acc":"#e0a300","blurb":"Banff National Park, Continental Divide.","stats":[["3,514 ft","Vertical"],["3,358","Acres"],["~360″","Avg. snowfall"],["5,440–8,954 ft","Elevation"],["YYC 1 hr 30","From the airport"]],"c":[51.0786,-115.7731],"bb":[51.05,-115.83,51.11,-115.74],"site":null,"pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Divide chair, Lookout Mountain","above-treeline powder on the Divide.","Divide chair"],["Goat's Eye trees","steep glades, first gondola up.","Goat's Eye"]],"prem":[["Delirium Dive viewpoint to village","ski two provinces in one lap.","Delirium Dive viewpoint to village"],["Standish / Green Run","long scenic cruiser to the base.","Standish"]],"hike":[["Delirium Dive gate","hike the stairs, check in with patrol gear requirements.","Delirium Dive"],["Wild West / Teepee Town gates","freeride zones, same gear rules.","Wild West"]],"lunch":[["Trappers / Mad Trapper's","village lodge, Sunshine's social hub.","Trappers"],["Lookout Kitchen","top-of-gondola dining.","Lookout Kitchen"]],"after":[["Delirium Dive","when it opens, it's the best lift-accessed terrain in the Rockies.","Delirium Dive"],["Angel / Wolverine bowls","delayed openings off the Divide.","Angel"]],"exp":[["Delirium Dive","40°+ chutes; beacon, shovel, probe and partner mandatory.","Delirium Dive"],["Goat's Eye chutes (Farside)","steep, rocky, committing.","Goat's Eye"]],"stash":[["Wawa Ridge trees","sheltered glades off Wawa chair.","Wawa Ridge"],["Back Door (Goat's Eye)","locals' tree lap.","Back Door"]],"apres":[["Mad Trapper's Saloon","ski-in village bar, live music.","Mad Trapper's Saloon"],["Banff town (20 min)","shuttle down for the night.","Banff town"]]},"h":[["Delirium Dive","Beacon, shovel, probe, and a little humility.","Delirium"],["Standish","Sunshine on a sunny day: the brochure was right.","Standish"]]},{"id":"marmot","name":"Marmot Basin","place":"Alberta","reg":"Canada West","passes":["mc"],"acc":"#3f6e9e","blurb":"Jasper National Park.","stats":[["3,000 ft","Vertical"],["1,675","Acres"],["~160″","Avg. snowfall"],["5,570–8,570 ft","Elevation"],["YEG 4 hr","From the airport"]],"c":[52.8,-118.083],"bb":[52.78,-118.13,52.82,-118.05],"site":"https://www.skimarmot.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Tres Hombres","Marmot's famous steep powder face off the Knob.","Tres Hombres"],["Eagle Ridge","hike the ridge for untracked chutes.","Eagle Ridge"]],"prem":[["Upper Exhibition to base","full 3,000-ft cruiser.","Upper Exhibition to base"],["Tranquilizer","mellow groomer with Jasper views.","Tranquilizer"]],"hike":[["Eagle Ridge hike","bootpack from Knob chair summit.","Eagle Ridge"],["Upper mountain traverses","sidestep to fresh bowls.","Upper mountain"]],"lunch":[["Eagle Chalet","mid-mountain lodge, sun deck.","Eagle Chalet"],["Caribou Chalet (base)","cafeteria and bar.","Caribou Chalet"]],"after":[["Knob chair bowls","alpine bowls above treeline hold snow.","Knob chair"],["Paradise / Exhibition trees","sheltered glades.","Paradise"]],"exp":[["Tres Hombres chutes","double-black, the Marmot test piece.","Tres Hombres"],["Corbet's (Marmot's own)","steep chute off Eagle Ridge.","Corbet's"]],"stash":[["Home Run trees","glades on the way to the base.","Home Run"],["Dromedary / lower glades","quiet tree laps.","Dromedary"]],"apres":[["Caribou Lounge","base-area après.","Caribou Lounge"],["Jasper town (20 min)","Jasper Brewing and Whistle Stop Pub.","Jasper town"]]},"h":[["Eagle Ridge","Cold, quiet, and five hours from anyone you know.","Eagle Ridge"],["Corbet's","Marmot's own. Smaller drop, same story at dinner.","Corbet"]]},{"id":"sugarloaf","name":"Sugarloaf","place":"Maine","reg":"The East","passes":["ikon","mc"],"acc":"#1e4e9a","blurb":"Carrabassett Valley.","stats":[["2,820 ft","Vertical"],["1,360","Acres"],["~200″","Avg. snowfall"],["1,417–4,237 ft","Elevation"],["PWM 2 hr 30","From the airport"]],"c":[45.0314,-70.3131],"bb":[45.01,-70.35,45.06,-70.28],"site":"https://www.sugarloaf.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["The Snowfields","above-treeline alpine terrain, rare in the East; Timberline lift.","The Snowfields"],["Brackett Basin","270 acres of glades, first King Pine chair.","Brackett Basin"]],"prem":[["Narrow Gauge","Sugarloaf's World Cup downhill, top to bottom.","Narrow Gauge"],["Tote Road","the classic 3.5-mile cruiser.","Tote Road"]],"hike":[["Snowfields hike","short bootpack above Timberline for the summit lines.","Snowfields"],["Brackett Basin traverses","hike deeper into the glades.","Brackett Basin"]],"lunch":[["Bullwinkle's","mid-mountain lodge, Sugarloaf institution.","Bullwinkle's"],["45 North","base-area sit-down at Sugarloaf Mountain Hotel.","45 North"]],"after":[["King Pine trees","glades hold Maine powder.","King Pine"],["West Mountain","quieter side, soft snow lingers.","West Mountain"]],"exp":[["White Nitro / Powder Keg","steepest front-face pitches.","White Nitro"],["Snowfields chutes","alpine steeps when wind allows.","Snowfields"]],"stash":[["Binder / Wedge trees","mid-mountain glades.","Binder"],["Burnt Mountain cat skiing","guided cat terrain next door, book ahead.","Burnt Mountain cat skiing"]],"apres":[["The Widowmaker","base lodge bar, live music weekends.","The Widowmaker"],["The Rack","BBQ and beers on the access road.","The Rack"]]},"h":[["The Snowfields","The only lift-served above-treeline skiing in the East. Bring the face mask.","Snowfields"],["Narrow Gauge","Wide, long and sometimes blue ice.","Narrow Gauge"]]},{"id":"sundayriver","name":"Sunday River","place":"Maine","reg":"The East","passes":["ikon","mc"],"acc":"#0e7c86","blurb":"Newry, near Bethel.","stats":[["2,340 ft","Vertical"],["884","Acres"],["~155″","Avg. snowfall"],["800–3,140 ft","Elevation"],["PWM 1 hr 30","From the airport"]],"c":[44.4734,-70.8564],"bb":[44.44,-70.92,44.5,-70.83],"site":"https://www.sundayriver.com","pn":"","src":"Mountain Collective Inside Track","t":{"pow":[["Jordan Bowl","westernmost peak, powder lasts longest.","Jordan Bowl"],["Oz","ungroomed gladed peak between Jordan and Aurora.","Oz"]],"prem":[["Risky Business / Right Stuff","Barker Mountain groomed steeps.","Risky Business"],["Lollapalooza (Jordan)","long scenic cruiser.","Lollapalooza"]],"hike":[["Oz traverses","sidestep into untouched glades.","Oz"],["No true hike-to","eight interconnected peaks, all lift-served.","No true -to"]],"lunch":[["Sliders (Jordan Hotel)","slope-side lunch at Jordan Bowl.","Sliders"],["Shipyard Brew Haus","base lodge brewpub at White Cap.","Shipyard Brew Haus"]],"after":[["Aurora Peak trees","sheltered glades mid-mountain.","Aurora Peak"],["White Cap","eastern peak, quieter lifts.","White Cap"]],"exp":[["White Heat","steepest groomed pitch in the East, often bumped.","White Heat"],["Shockwave","White Cap's double-black test.","Shockwave"]],"stash":[["Blind Ambition trees","Jordan glades locals lap.","Blind Ambition"],["Caramba / Lost Princess","tree runs off Aurora.","Caramba"]],"apres":[["The Matterhorn","access-road après institution, live music.","The Matterhorn"],["Bethel village (10 min)","small-town bars and dining.","Bethel village"]]},"h":[["White Heat","Steep, wide, under the lift: an audience is guaranteed.","White Heat"],["Eight peaks","Eight peaks, one long traverse home.","Jordan"]]},{"id":"whiteface","name":"Whiteface","place":"New York","reg":"The East","passes":["mc"],"acc":"#3a4f7a","blurb":"Lake Placid, Adirondacks (new to Mountain Collective 2026-27).","stats":[["3,430 ft","Vertical · most in the East"],["288","Acres"],["~190″","Avg. snowfall"],["1,220–4,650 ft","Elevation"],["BTV 2 hr","From the airport"]],"c":[44.3659,-73.9026],"bb":[44.34,-73.93,44.38,-73.88],"site":"https://www.whiteface.com","pn":"New for 2026-27. Mountain Collective pass does not scan at lifts yet — redeem at the ticket office with confirmation email and ID.","src":"Mountain Collective Inside Track","t":{"pow":[["The Slides","when open, Adirondack backcountry-style chutes off the summit.","The Slides"],["Lookout Mountain","newer pod, trees and powder away from crowds.","Lookout Mountain"]],"prem":[["Upper Skyward to Lower Skyward","1980 Olympic downhill, full vertical.","Upper Skyward to Lower Skyward"],["Excelsior","long groomed cruiser off Little Whiteface.","Excelsior"]],"hike":[["Slides hike","bootpack from Summit Quad when patrol opens the gate.","Slides"],["Summit traverses","sidestep for fresh lines off the top.","Summit"]],"lunch":[["Cloudspin Lounge / Mid-Station Lodge","mid-mountain refuel.","Cloudspin Lounge"],["Base lodge cafeteria","fast laps, Olympic views.","Base lodge cafeteria"]],"after":[["Empire / Upper Cloudspin trees","sheltered steeps.","Empire"],["Hoyt's High (Lookout)","gladed powder laps.","Hoyt's High"]],"exp":[["The Slides","avalanche terrain; gear/partner rules enforced by patrol.","The Slides"],["Upper Cloudspin / Empire","steep, often icy, East Coast serious.","Upper Cloudspin"]],"stash":[["10th Mountain Division glades","Lookout trees.","10th Mountain Division"],["Mountain Run trees","mid-mountain sheltered glades.","Mountain Run"]],"apres":[["Lake Placid village (15 min)","Lake Placid Pub & Brewery, Main Street bars.","Lake Placid village"],["Base lodge bar","slope-side pint before the drive down.","Base lodge bar"]]},"h":[["Iceface","The local nickname. Sharpen your edges.","Skyward"],["The Slides","When they're open, everyone's there. When they're not, everyone's asking.","Slides"]]},{"id":"bromont","name":"Bromont","place":"Québec","reg":"The East","passes":["mc"],"acc":"#d2232a","blurb":"Eastern Townships, near Montréal.","stats":[["1,329 ft","Vertical"],["450","Acres"],["~150″","Avg. snowfall"],["Night skiing","Largest lit area in N. America"],["YUL 1 hr","From the airport"]],"c":[45.293,-72.651],"bb":[45.27,-72.68,45.31,-72.62],"site":null,"pn":"Redeem at ticket office for a reloadable Bromont card ($5 refundable deposit); pass does not scan at lifts.","src":"Mountain Collective Inside Track","t":{"pow":[["Versant du Lac glades","Bromont's best tree skiing after a storm.","Versant du Lac"],["Versant des Cantons","quieter side, powder lasts.","Versant des Cantons"]],"prem":[["La Bromontoise","signature groomer down the main face.","La Bromontoise"],["Versant des Épinettes cruisers","long, mellow, scenic.","Versant des Épinettes cruisers"]],"hike":[["Alpine touring routes","marked uphill trails; check current policy.","Alpine touring routes"],["No hike-to lift terrain","Bromont is about laps, day and night.","No -to terrain"]],"lunch":[["Chalet du Village","base lodge, Québec comfort food.","Chalet du Village"],["Versant du Lac chalet","quieter midday stop.","Versant du Lac chalet"]],"after":[["Versant du Village trees","sheltered glades near the village.","Versant du Village"],["Night session","fresh corduroy and lit powder until 10pm.","Night session"]],"exp":[["Glade sectors, Versant du Lac","steepest tree pitches on the mountain.","Glade sectors"],["La Coupe du Monde","race pitch, often icy-fast.","La Coupe du Monde"]],"stash":[["Boisé glades","named tree sectors locals rotate through.","Boisé"],["Far Versant des Cantons","last to track out.","Far Versant des Cantons"]],"apres":[["Village de Bromont","microbreweries and bistros 5 min away.","Village de Bromont"],["Night skiing itself","ski until 10, then poutine.","Night skiing itself"]]},"h":[["Night skiing","The lights make every run feel faster.","Bromont"]]},{"id":"lemassif","name":"Le Massif de Charlevoix","place":"Québec","reg":"The East","passes":["mc"],"acc":"#14639a","blurb":"Petite-Rivière-Saint-François, St. Lawrence River.","stats":[["2,526 ft","Vertical · most east of the Rockies in Canada"],["410","Acres"],["~256″","Avg. snowfall"],["2,644 ft","Summit"],["YQB 1 hr 15","From the airport"]],"c":[47.2836,-70.5714],"bb":[47.25,-70.62,47.31,-70.53],"site":"https://www.lemassif.com","pn":"Redeem at the Summit ticket office for a rechargeable card; pass does not scan at lifts. Note: you park and start at the summit.","src":"Mountain Collective Inside Track","t":{"pow":[["Off-piste sectors (Secteur hors-piste)","gladed, ungroomed, river views.","Off-piste sectors"],["La Charlevoix","top-to-river powder run when it snows to the water.","La Charlevoix"]],"prem":[["La Charlevoix","2,500 ft straight toward the St. Lawrence; the view is the run.","La Charlevoix"],["La Petite-Rivière","long cruiser down the main face.","La Petite-Rivière"]],"hike":[["Off-piste sector gates","hike/traverse into ungroomed sectors.","Off-piste sector"],["Alpine touring terrain","marked routes; check conditions and policy.","Alpine touring terrain"]],"lunch":[["Le Camp Boule","mid-mountain lodge, Charlevoix terroir cooking.","Le Camp Boule"],["Summit lodge cafeteria","start/end of day at the top.","Summit lodge cafeteria"]],"after":[["Grande-Pointe trees","sheltered glades hold Charlevoix snow.","Grande-Pointe"],["L'Archipel glades","playful tree islands.","L'Archipel"]],"exp":[["La 42 / off-piste steeps","steepest pitches above the river.","La 42"],["Le Mur","short, steep headwall.","Le Mur"]],"stash":[["Sous-bois glades","tree sectors between main runs.","Sous-bois"],["Far eastern traverses","last tracks on the mountain.","Far eastern"]],"apres":[["Pub Le Grand Duc (summit)","slope-side at the top of the mountain.","Pub Le Grand Duc"],["Baie-Saint-Paul (25 min)","galleries, bistros, microbrewery.","Baie-Saint-Paul"]]},"h":[["La Charlevoix","Skiing straight into the St. Lawrence. Brakes recommended.","Charlevoix"],["Summit parking","Start at the top, end at the bottom, get the shuttle back.",""]]}];
+MC.forEach(r=>r.sep=" — ");R.push(...MC);
+const REGS=["Rockies & Sierra","Canada West","The East"];R.forEach(r=>{r.reg=r.reg||REGS[0]});
+const siteOf=r=>r.site||`https://www.google.com/search?q=${encodeURIComponent(r.name+" official site")}`;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("it:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("it:"+k,JSON.stringify(v))}catch(e){}}};
+
+let cur=null,view="guide",map=null,groups={},osm=null,meLayer=null,trackLine=null;
+const catOn=store.get("cats",Object.fromEntries(CATS.map(c=>[c[0],true])));
+const LAYERS=[["green","Green","var(--g)"],["blue","Blue","var(--b)"],["black","Black","var(--k)"],["dbl","Double black","var(--k)","sq"],["lift","Lifts","#d22"],["park","Terrain park","#f39c12"],["food","Food & bars","#8e44ad"],["wc","Restrooms","#16a085"],["tips","Inside Track","var(--acc)"],["honest","Honest map","#e0c341"]];
+const layOn=store.get("layers",Object.fromEntries(LAYERS.map(l=>[l[0],l[0]!=="honest"])));
+
+/* Pass + resort pickers */
+$("#pass").innerHTML=PASSES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("");
+function fillResorts(){
+ const p=$("#pass").value;const list=R.filter(r=>p==="all"||r.passes.includes(p));
+ $("#resort").innerHTML=list.length?REGS.map(g=>{const l=list.filter(r=>r.reg===g);return l.length?`<optgroup label="${g}">${l.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</optgroup>`:""}).join(""):`<option value="">No guides yet</option>`;
+ return list;
+}
+function pick(id){
+ const r=R.find(x=>x.id===id)||R[0];cur=r;store.set("resort",r.id);
+ if(location.hash.slice(1)!==r.id)history.replaceState(null,"","#"+r.id);
+ if(![...$("#resort").options].some(o=>o.value===r.id)){$("#pass").value="all";fillResorts()}
+ $("#resort").value=r.id;
+ document.documentElement.style.setProperty("--acc",r.acc);
+ document.title=r.name+" · Inside Track";
+ $("#place").textContent=r.place+" · "+r.passes.map(p=>PN[p]).join(" · ");
+ $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
+ $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
+ renderGuide();
+ $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span>`;
+ osm=null;if(view==="trail")loadTrail();if(view==="map")loadMap();if(view==="snow")loadSnow();
+}
+$("#pass").onchange=()=>{const l=fillResorts();store.set("pass",$("#pass").value);if(l.length)pick(l.some(r=>r===cur)?cur.id:l[0].id);else{$("#guide").innerHTML=`<div class="empty">No ${esc(PN[$("#pass").value])} guides yet. Pick another pass to keep browsing.</div>`}};
+$("#resort").onchange=()=>$("#resort").value&&pick($("#resort").value);
+
+/* Guide */
+$("#cats").innerHTML=CATS.map(c=>`<button class="chip" data-c="${c[0]}" aria-pressed="${catOn[c[0]]}">${c[1]}</button>`).join("");
+$("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;catOn[b.dataset.c]=!catOn[b.dataset.c];b.setAttribute("aria-pressed",catOn[b.dataset.c]);store.set("cats",catOn);renderGuide();if(map)drawOverlays()};
+function renderGuide(){
+ const r=cur;
+ $("#guide").innerHTML=CATS.filter(c=>catOn[c[0]]&&r.t[c[0]]).map(c=>`<div class="cat"><h2>${c[1]}</h2><ul>${r.t[c[0]].map(t=>`<li><b>${esc(t[0])}</b>${r.sep||" "}${esc(t[1])}${t[2]?` <button class="pin" data-m="${esc(t[2])}">Show on map</button>`:""}</li>`).join("")}</ul></div>`).join("")||`<div class="empty">Turn on a section above to see tips.</div>`;
+ const pn=r.passes.includes("mc")?"Mountain Collective: 2 days included, then 50% off. "+(r.pn||""):"";
+ $("#rules").hidden=!r.rules&&!pn;$("#rules").innerHTML=(r.rules?`<p><b>Local rules.</b> ${esc(r.rules)}</p>`:"")+(pn?`<p><b>Pass notes.</b> ${esc(pn)}</p>`:"");
+ $("#honest").innerHTML=`<h2>Honest trail map</h2><p>The r/skiing tradition: what the brochure won't tell you. Turn on "Honest map" in the Live map tab to see these on the mountain.</p><dl>${r.h.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl><p><a href="https://www.reddit.com/r/skiing/search/?q=${encodeURIComponent("honest trail map "+r.name)}">Find the community's honest maps for ${esc(r.name)} on Reddit</a></p>`;
+}
+$("#guide").onclick=e=>{const b=e.target.closest(".pin");if(!b)return;focusName=b.dataset.m;show("map")};
+let focusName=null;
+
+/* Tabs */
+function show(v){view=v;document.body.dataset.v=v;document.querySelectorAll("[role=tab]").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));
+ ["guide","trail","map","snow","track"].forEach(x=>$("#v-"+x).hidden=x!==v);
+ if(v==="trail")loadTrail();if(v==="map"||v==="track")loadMap();if(v==="snow")loadSnow();if(v==="track")renderTrack();
+}
+document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
+
+/* Map */
+$("#layers").innerHTML=LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria-pressed="${layOn[l[0]]}" style="--c:${l[2]}"><i class="${l[3]||""}"></i>${l[1]}</button>`).join("");
+$("#layers").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
+function applyLayers(){if(!map)return;for(const k in groups){layOn[k]?groups[k].addTo(map):groups[k].remove()}}
+function msg(html){const m=$("#mapmsg");m.hidden=!html;m.innerHTML=html||""}
+const offline=`<div><b>The live map needs the hosted app.</b><p>This preview can't reach map servers, GPS or forecasts. Open Inside Track from its own web address (see the README) for the live trail map, your position and the snow forecast. The Guide tab works everywhere.</p></div>`;
+
+function diff(t){const d=(t["piste:difficulty"]||"").toLowerCase();if(/novice|easy/.test(d))return"green";if(/intermediate/.test(d))return"blue";if(/advanced/.test(d))return"black";if(/expert|freeride|extreme/.test(d))return"dbl";return"blue"}
+const COL={green:"#2e9e44",blue:"#1f6fd1",black:"#111",dbl:"#111"};
+
+async function fetchOSM(r){
+ const cached=store.get("osm:"+r.id,null);if(cached&&Date.now()-cached.t<7*864e5)return cached.d;
+ const b=r.bb.join(",");
+ const q=`[out:json][timeout:40];(way["piste:type"~"downhill|snow_park"](${b});way["aerialway"](${b});node["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b});way["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b}););out geom;`;
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),45000);
+ const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
+ clearTimeout(to);if(!res.ok)throw new Error("map data "+res.status);
+ const j=await res.json();
+ const d=j.elements.map(e=>({k:e.type,t:e.tags||{},g:e.geometry?e.geometry.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)]):[[e.lat,e.lon]]}));
+ store.set("osm:"+r.id,{t:Date.now(),d});return d;
+}
+async function loadMap(){
+ if(!window.L){msg(offline);return}
+ if(!map){
+  map=L.map("map",{zoomControl:true,attributionControl:true});
+  L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap contributors, SRTM · OpenTopoMap (CC-BY-SA)"}).addTo(map);
+ }
+ const r=cur;
+ if(!osm||osm.id!==r.id){
+  map.fitBounds([[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]]);
+  msg(`<div><b>Loading ${esc(r.name)} runs and lifts…</b></div>`);
+  try{const d=await fetchOSM(r);if(cur!==r)return;osm={id:r.id,d};msg("");drawBase();drawOverlays()}
+  catch(e){if(cur===r)msg(offline);return}
+ }
+ setTimeout(()=>map.invalidateSize(),50);
+ if(focusName){const f=findNamed(focusName,osm.d.some(x=>x.t.amenity&&(x.t.name||"").toLowerCase().includes(focusName.toLowerCase())));focusName=null;if(f){map.setView(f,15);}}
+}
+function mid(g){return g[Math.floor(g.length/2)]}
+function findNamed(n,place){if(!osm||!n)return null;const s=n.toLowerCase();const hit=x=>(x.t.name||"").toLowerCase().includes(s);const pref=osm.d.filter(hit).sort((a,b)=>(place?!a.t.amenity-!b.t.amenity:!!a.t.amenity-!!b.t.amenity));const e=pref[0];return e?mid(e.g):null}
+function drawBase(){
+ ["green","blue","black","dbl","lift","park","food","wc"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()});
+ for(const e of osm.d){
+  const t=e.t,nm=t.name?esc(t.name):"";
+  if(t["piste:type"]==="snow_park"||(t["piste:type"]&&/terrain park|\bpark\b/i.test(t.name||""))){L.polyline(e.g,{color:"#f39c12",weight:5}).bindPopup(`<b>${nm||"Terrain park"}</b><br>Terrain park`).addTo(groups.park);continue}
+  if(t["piste:type"]){const d=diff(t);L.polyline(e.g,{color:COL[d],weight:d==="dbl"?4:3,dashArray:d==="dbl"?"8 5":null,opacity:.9}).bindPopup(`<b>${nm||"Unnamed run"}</b><br>${{green:"Green",blue:"Blue",black:"Black",dbl:"Double black"}[d]}`).addTo(groups[d]);continue}
+  if(t.aerialway){if(/station|pylon/.test(t.aerialway))continue;L.polyline(e.g,{color:"#d22",weight:3}).bindPopup(`<b>${nm||"Lift"}</b><br>${esc(t.aerialway.replace(/_/g," "))}`).addTo(groups.lift);continue}
+  if(t.amenity){const wc=t.amenity==="toilets";const p=e.g.length>1?mid(e.g):e.g[0];
+   L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl svc">${wc?"WC":"F"}</div>`,iconSize:[22,22]})}).bindPopup(`<b>${nm||(wc?"Restrooms":"Food")}</b><br>${esc(t.amenity.replace(/_/g," "))}`).addTo(groups[wc?"wc":"food"])}
+ }
+ applyLayers();
+}
+function drawOverlays(){
+ if(!osm)return;["tips","honest"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()});
+ const r=cur;
+ CATS.forEach(c=>{if(!catOn[c[0]])return;(r.t[c[0]]||[]).forEach(t=>{const p=findNamed(t[2],c[0]==="lunch"||c[0]==="apres");if(p)L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl">${esc(t[0].replace(/[.,]$/,""))}</div>`,iconSize:null})}).bindPopup(`<b>${c[1]}</b><br><b>${esc(t[0])}</b> ${esc(t[1])}`).addTo(groups.tips)})});
+ r.h.forEach(x=>{const p=findNamed(x[2]);if(p)L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl h">${esc(x[0])}</div>`,iconSize:null})}).bindPopup(`<b>Honest take: ${esc(x[0])}</b><br>${esc(x[1])}`).addTo(groups.honest)});
+ applyLayers();
+}
+
+/* Official trail map: link out + save to this phone (IndexedDB) */
+const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{const q=indexedDB.open("inside-track",1);q.onupgradeneeded=()=>q.result.createObjectStore("maps",{keyPath:"id",autoIncrement:true});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}))},
+ async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
+ all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))}};
+let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
+function host(u){return new URL(u).hostname.replace(/^www\./,"")}
+async function loadTrail(){
+ const r=cur;$("#tm-open").href=`https://www.google.com/search?q=${encodeURIComponent(r.site?"site:"+host(r.site)+" trail map":r.name+" official trail map")}`;
+ $("#tm-open").textContent=`Open the official ${r.name} trail map`;$("#tm-copy").textContent="Copy link";
+ let maps=[];try{maps=(await DB.all()).filter(m=>m.r===r.id)}catch(e){}
+ if(cur!==r)return;
+ if(!maps.some(m=>m.id===tmSel))tmSel=maps.length?maps[maps.length-1].id:null;
+ $("#tm-list").innerHTML=maps.map(m=>`<button class="chip" data-id="${m.id}" aria-pressed="${m.id===tmSel}">${esc(m.name)}<span class="x" data-del="${m.id}" aria-label="Remove ${esc(m.name)}">×</span></button>`).join("");
+ const m=maps.find(x=>x.id===tmSel);
+ $("#tm-empty").hidden=!!m;
+ if(!m){$("#tm-empty").innerHTML=`<div><b>No ${esc(r.name)} trail map on this phone yet.</b><p>1. Tap <b>Open the official trail map</b> and download the map image or PDF from the resort's site.</p><p>2. Tap <b>Save a map to this phone</b> and pick that file. Add more than one if the resort has several (front side, back bowls).</p></div>`;if(tmLayer){tmLayer.remove();tmLayer=null}return}
+ if(!window.L)return;
+ if(!tmap){tmap=L.map("tmap",{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:.25,attributionControl:false})}
+ if(tmUrl)URL.revokeObjectURL(tmUrl);tmUrl=URL.createObjectURL(m.blob);
+ const b=[[0,0],[m.h,m.w]];tmLayer&&tmLayer.remove();tmLayer=L.imageOverlay(tmUrl,b).addTo(tmap);
+ setTimeout(()=>{tmap.invalidateSize();tmap.setMaxBounds([[-m.h*.25,-m.w*.25],[m.h*1.25,m.w*1.25]]);tmap.fitBounds(b)},30);
+}
+$("#tm-copy").onclick=async()=>{const u=$("#tm-open").href;try{await navigator.clipboard.writeText(u);$("#tm-copy").textContent="Copied. Paste it in your browser"}catch(e){$("#tm-copy").textContent="Couldn't copy";$("#tm-note").textContent="Link: "+u}};
+$("#tm-list").onclick=async e=>{const d=e.target.closest("[data-del]");if(d){e.stopPropagation();const b=d.closest(".chip");if(b.dataset.sure){await DB.del(+d.dataset.del).catch(()=>{});loadTrail()}else{b.dataset.sure=1;d.textContent=" tap again to remove"}return}
+ const c=e.target.closest("[data-id]");if(c){tmSel=+c.dataset.id;loadTrail()}};
+function size(blob){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>{ok([i.naturalWidth,i.naturalHeight]);URL.revokeObjectURL(u)};i.onerror=no;i.src=u})}
+function lib(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})}
+async function pdfToImage(file){
+ const V="3.11.174",base=`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${V}/`;
+ if(!window.pdfjsLib)await lib(base+"pdf.min.js");
+ pdfjsLib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js";
+ const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,out=[];
+ for(let n=1;n<=Math.min(pdf.numPages,6);n++){const pg=await pdf.getPage(n),v0=pg.getViewport({scale:1}),sc=Math.min(4,4000/Math.max(v0.width,v0.height)),v=pg.getViewport({scale:sc});
+  const c=document.createElement("canvas");c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+  out.push(await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)))}
+ return out;
+}
+$("#tm-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=cur;
+ $("#tm-empty").hidden=false;$("#tm-empty").innerHTML=`<div><b>Saving ${esc(f.name)}…</b></div>`;
+ try{
+  const blobs=/pdf/.test(f.type)||/\.pdf$/i.test(f.name)?await pdfToImage(f):[f];
+  const base=f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ").slice(0,22).trim()||"Trail map";let last;
+  for(let i=0;i<blobs.length;i++){const [w,h]=await size(blobs[i]);last=await DB.add({r:r.id,name:blobs.length>1?`Page ${i+1}`:base,blob:blobs[i],w,h,t:Date.now()})}
+  tmSel=last;loadTrail();
+ }catch(err){$("#tm-empty").innerHTML=`<div><b>That file couldn't be saved.</b><p>Try a JPEG or PNG of the map. A screenshot of the resort's map works too.</p></div>`}
+};
+
+/* Snow forecast */
+const WX={0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",61:"Rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Showers",81:"Showers",82:"Showers",85:"Snow showers",86:"Heavy snow showers",95:"Thunderstorm"};
+async function loadSnow(){
+ const r=cur,el=$("#snow");
+ const links=`<div class="links"><a href="https://opensnow.com">OpenSnow forecast and Daily Snow</a><a href="${siteOf(r)}">${esc(r.name)} snow report</a><a href="https://www.google.com/search?q=${encodeURIComponent(r.name+" avalanche forecast")}">Avalanche forecast</a></div>`;
+ el.innerHTML=`<p>Loading the 7-day mountain forecast…</p>`+links;
+ try{
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${r.c[0]}&longitude=${r.c[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7`;
+  const j=await (await fetch(u)).json();if(cur!==r)return;
+  const d=j.daily,tot=d.snowfall_sum.reduce((a,b)=>a+(b||0),0),mx=Math.max(1,...d.snowfall_sum);
+  const best=d.snowfall_sum.indexOf(Math.max(...d.snowfall_sum));
+  const day=s=>new Date(s+"T12:00").toLocaleDateString(undefined,{weekday:"short"});
+  el.innerHTML=`<p class="big">${tot.toFixed(1)}″ of snow in the next 7 days</p><p>${tot>=1?`Biggest day: ${day(d.time[best])} with ${d.snowfall_sum[best].toFixed(1)}″. Plan the Powder day list for the morning after.`:"Dry week ahead: think groomers, sun-softened aspects and the Day after list."}</p>
+  <div class="days">${d.time.map((t,i)=>`<div class="day"><div class="col"><div style="height:${(d.snowfall_sum[i]/mx*100).toFixed(0)}%"></div></div><b>${d.snowfall_sum[i].toFixed(1)}″</b>${day(t)}<br>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°<br>${esc(WX[d.weather_code[i]]||"")}<br>${Math.round(d.wind_speed_10m_max[i])} mph</div>`).join("")}</div>
+  <p class="note">Forecast for the base area from Open-Meteo. Summits are colder and windier. OpenSnow has no public link-up for personal accounts, so the button above opens it directly.</p>`+links;
+ }catch(e){el.innerHTML=`<p><b>The forecast needs the hosted app.</b> This preview can't reach weather servers. Use the links below for now.</p>`+links}
+}
+
+/* GPS day tracking */
+let watch=null,day=store.get("day",[]);
+function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function stats(){let dist=0,down=0,top=0;for(let i=1;i<day.length;i++){const a=day[i-1],b=day[i],m=hav(a,b),s=(b[3]-a[3])/1000;dist+=m;if(a[2]!=null&&b[2]!=null&&a[2]-b[2]>1)down+=a[2]-b[2];if(s>0&&m/s<45)top=Math.max(top,m/s)}return{dist,down,top,mins:day.length>1?(day[day.length-1][3]-day[0][3])/6e4:0}}
+function renderTrack(){const s=stats();$("#kpis").innerHTML=[[`${(s.dist/1609.34).toFixed(1)} mi`,"Distance"],[`${Math.round(s.down*3.281).toLocaleString()} ft`,"Vertical skied"],[`${Math.round(s.top*2.237)} mph`,"Top speed"],[`${Math.floor(s.mins/60)}h ${Math.round(s.mins%60)}m`,"On the hill"]].map(k=>`<div><b class="big">${k[0]}</b><span>${k[1]}</span></div>`).join("");
+ if(map&&window.L){trackLine&&trackLine.remove();if(day.length>1)trackLine=L.polyline(day.map(p=>[p[0],p[1]]),{color:"#1f6fd1",weight:4}).addTo(map)}}
+function nearest(p){if(!osm)return null;let best=null,bd=1e9;for(const e of osm.d){if(!e.t["piste:type"]&&!e.t.aerialway)continue;for(const g of e.g){const d=hav(p,g);if(d<bd){bd=d;best=e}}}return bd<120?best:null}
+function onPos(pos){if(typeof watch==="number")$("#recmsg").textContent="Tracking…";const c=pos.coords,p=[c.latitude,c.longitude,c.altitude,pos.timestamp];
+ if(watch!==null&&watch!=="once"){const last=day[day.length-1];if(!last||hav(last,p)>8){day.push(p);store.set("day",day)}renderTrack()}
+ if(map){meLayer&&meLayer.remove();meLayer=L.marker([p[0],p[1]],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(map)}
+ const n=nearest(p);$("#here").innerHTML=n?`You're on or near <b>${esc(n.t.name||"an unnamed "+(n.t.aerialway?"lift":"run"))}</b>${n.t["piste:type"]?" ("+{green:"green",blue:"blue",black:"black",dbl:"double black"}[diff(n.t)]+")":""}`:`<span class="note">Location found${c.accuracy?` (±${Math.round(c.accuracy)} m)`:""}.</span>`;
+}
+function geoErr(e){if(e&&e.code&&e.code!==1&&typeof watch==="number"){$("#recmsg").textContent="Weak GPS signal, still trying…";return}$("#recmsg").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone.";stopRec()}
+function stopRec(){if(typeof watch==="number")navigator.geolocation.clearWatch(watch);watch=null;$("#rec").textContent="Start tracking"}
+$("#rec").onclick=()=>{if(typeof watch==="number"){stopRec();$("#recmsg").textContent="Paused. Your day is saved.";return}
+ if(!navigator.geolocation){geoErr();return}
+ try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";}catch(e){geoErr()}};
+$("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
+$("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);map&&map.setView([p.coords.latitude,p.coords.longitude],15)},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
+/* "My day" shows the map too */
+const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
+const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,$("#locate").parentNode);_show(v)};
+document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
+
+/* Boot */
+$("#pass").value=store.get("pass","all");if(!fillResorts().length){$("#pass").value="all";fillResorts()}
+pick(location.hash.slice(1)||store.get("resort","alta"));
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&&id!==cur.id&&R.some(r=>r.id===id))pick(id)});
+}
+</script>
+</body>
+</html>
