@@ -29,6 +29,8 @@ header{background:var(--top);color:#fff;padding-top:calc(env(safe-area-inset-top
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:6px 12px}
 .brand{font:800 15px/1 Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:.02em;margin-right:auto}
 .themebtn{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:#1d252d;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.nomap #tmap{display:none}.nomap .overlay{position:static;min-height:300px}
+.howto{text-align:left;max-width:46ch}.howto ol{padding-left:22px;margin:10px 0}.howto li{margin:6px 0}
 .safety{border-left:4px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14.5px;margin:10px 0 0}
 .brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
 select,button,input{font:inherit;font-size:16px}
@@ -85,7 +87,7 @@ a{color:var(--b)}
 .mapwrap.fs #map,.mapwrap.fs #tmap{height:100vh;height:100dvh;min-height:0;border-radius:0}
 .mapwrap.fs .fsbtn{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px))}
 body.fsmode{overflow:hidden}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:var(--card);border-radius:8px;z-index:500}
+.overlay{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;text-align:center;padding:24px;background:var(--card);border-radius:8px;z-index:500}
 .overlay p{max-width:46ch;margin:6px auto}
 .here{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;font-weight:600}
 .btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
@@ -170,9 +172,10 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  </section>
 
  <section id="v-trail" hidden>
-  <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
+  <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
   <div class="chips" id="tm-list"></div>
   <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><button class="btn alt" id="tm-sim" type="button">Test from home</button><span class="note" id="tm-gpsmsg"></span></div>
+  <div class="calbox howto" id="tm-howbox" hidden></div>
   <div class="calbox" id="tm-calbox" hidden></div>
   <div class="mapwrap"><div id="tmap"></div><button class="fsbtn" id="tm-fs" type="button" hidden>⤢ Full screen</button><div class="overlay" id="tm-empty"></div></div>
   <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. To see your blue dot, line the map up once with two or more points; painted maps aren't drawn to scale, so the dot is approximate between points. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
@@ -501,6 +504,13 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
+/* Step-by-step help for getting the official map into the app, for the phone in hand */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
+function saveHow(){
+ const ios=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Save to Photos</b>.<br><b>If it's a PDF:</b> tap the Share button, then <b>Save to Files</b>, and pick <b>On My iPhone</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Choose <b>Photo Library</b> for a picture, or <b>Choose File</b> → Browse → <b>On My iPhone</b> for a PDF.</li></ol><p class="note">Tip: Safari's Download button saves to iCloud Drive by default, which won't open with no signal. Save to Photos is the easy way.</p>`;
+ const droid=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Download image</b>.<br><b>If it's a PDF:</b> tap it and let it download.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Pick the map from <b>Downloads</b> (or Photos / Gallery).</li></ol>`;
+ const any=`<ol><li>Tap <b>Open the official trail map</b> and save the map picture or PDF from the resort's site to this device.</li><li>Tap <b>Save a map to this phone</b> and pick that file.</li></ol>`;
+ return(IOS?ios:DROID?droid:any)+`<p class="note">Once saved, the map opens here with no signal. Add more than one if the resort has several (front side, back bowls).</p>`}
 function fixUrl(r){return`https://github.com/countfantismo/inside-track/issues/new?title=${encodeURIComponent("Correction: "+r.name)}&body=${encodeURIComponent(`Resort: ${r.name}\nSection (powder day, lunch, map, snow...):\nWhat's wrong:\nWhat it should say:\nHow you know (local, worked there, resort site...):\n`)}`}
 function host(u){return new URL(u).hostname.replace(/^www\./,"")}
 async function loadTrail(){
@@ -511,8 +521,8 @@ async function loadTrail(){
  if(!maps.some(m=>m.id===tmSel))tmSel=maps.length?maps[maps.length-1].id:null;
  $("#tm-list").innerHTML=maps.map(m=>`<button class="chip" data-id="${m.id}" aria-pressed="${m.id===tmSel}">${esc(m.name)}<span class="x" data-del="${m.id}" aria-label="Remove ${esc(m.name)}">×</span></button>`).join("");
  const m=maps.find(x=>x.id===tmSel);
- $("#tm-empty").hidden=!!m;$("#tm-fs").hidden=!m;$("#tm-gpsrow").hidden=!m;tmCur=m||null;if(!m){calOff();gpsOff()}
- if(!m){$("#tm-empty").innerHTML=`<div><b>No ${esc(r.name)} trail map on this phone yet.</b><p>1. Tap <b>Open the official trail map</b> and download the map image or PDF from the resort's site.</p><p>2. Tap <b>Save a map to this phone</b> and pick that file. Add more than one if the resort has several (front side, back bowls).</p></div>`;if(tmLayer){tmLayer.remove();tmLayer=null}return}
+ $("#tm-empty").hidden=!!m;$("#tmap").parentNode.classList.toggle("nomap",!m);$("#tm-fs").hidden=!m;$("#tm-gpsrow").hidden=!m;tmCur=m||null;if(!m){calOff();gpsOff()}
+ if(!m){$("#tm-empty").innerHTML=`<div class="howto"><b>No ${esc(r.name)} trail map on this phone yet.</b>${saveHow()}</div>`;if(tmLayer){tmLayer.remove();tmLayer=null}return}
  if(!window.L)return;
  if(!tmap){tmap=L.map("tmap",{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:.25,attributionControl:false});tmap.on("click",tmClick)}
  if(tmUrl)URL.revokeObjectURL(tmUrl);tmUrl=URL.createObjectURL(m.blob);
@@ -558,6 +568,7 @@ async function openSim(){calOff();gpsOff();simStop();const box=$("#tm-calbox");b
    const f=seg[i]?(want-acc)/seg[i]:0,a=g[i],b=g[i+1]||a;placeMe([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);
    if(t===0&&tmMe)tmap.panTo(tmMe.getLatLng());if(++t>N){simStop();tmGpsMsg(`Finished ${x[0]}. Did the dot follow it on the map?`)}},100)}}
 $("#tm-sim").onclick=openSim;
+$("#tm-how").onclick=()=>{const b=$("#tm-howbox");b.hidden=!b.hidden;if(!b.hidden)b.innerHTML=`<b>Saving the official map to this phone</b>`+saveHow()};
 function gpsOff(){simStop();if(tmWatch!=null)navigator.geolocation.clearWatch(tmWatch);tmWatch=null;tmMe&&tmMe.remove();tmMe=null;$("#tm-gps").textContent="Show me on this map"}
 $("#tm-gps").onclick=()=>{if(tmWatch!=null){gpsOff();tmGpsMsg();return}
  if(!tmCur||(tmCur.pts||[]).length<2){openCal();return}

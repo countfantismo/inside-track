@@ -42,6 +42,22 @@ Copy one entry in the `R` array in `index.html`:
 
 Set `draft:true` until someone who skis there has checked it.
 
+## Saving the official trail map to your phone
+
+**iPhone**
+1. On the Trail map tab, tap **Open the official trail map** and find the map on the resort's site.
+2. If it's a picture, press and hold on it and tap **Save to Photos**. If it's a PDF, tap Share → **Save to Files** → **On My iPhone**.
+3. Back in the app, tap **Save a map to this phone**, then **Photo Library** (picture) or **Choose File** → Browse → **On My iPhone** (PDF).
+
+Safari's Download button saves to iCloud Drive by default, which won't open without a signal; Save to Photos is the easy way.
+
+**Android**
+1. Tap **Open the official trail map** and find the map.
+2. Press and hold the picture and tap **Download image**, or tap the PDF to download it.
+3. Back in the app, tap **Save a map to this phone** and pick it from **Downloads** (or Photos).
+
+The map is then stored inside the app and opens with no signal. The **How?** button on the Trail map tab shows these steps any time.
+
 ## Corrections
 
 Know a mountain better than this app does? Tap **Suggest a correction** at the bottom of any resort page, or [open an issue](https://github.com/countfantismo/inside-track/issues/new). Local knowledge is what makes these pages good.
