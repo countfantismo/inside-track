@@ -76,6 +76,11 @@ nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 a{color:var(--b)}
 #map,#tmap{height:min(68vh,640px);min-height:380px;background:var(--card);border-radius:8px}
 .mapwrap{position:relative;margin-bottom:12px}
+.fsbtn{position:absolute;top:10px;right:10px;z-index:900;min-height:40px;padding:0 14px;border-radius:8px;border:0;background:#12171c;color:#fff;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.mapwrap.fs{position:fixed;inset:0;z-index:3000;margin:0;background:var(--bg)}
+.mapwrap.fs #map,.mapwrap.fs #tmap{height:100vh;height:100dvh;min-height:0;border-radius:0}
+.mapwrap.fs .fsbtn{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px))}
+body.fsmode{overflow:hidden}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:var(--card);border-radius:8px;z-index:500}
 .overlay p{max-width:46ch;margin:6px auto}
 .here{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;font-weight:600}
@@ -148,14 +153,14 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
   <div class="chips" id="layers" aria-label="Map layers"></div>
   <div class="here"><button class="btn alt" id="vmode" hidden>Top down</button><button class="btn alt" id="locate">Show where I am</button><span id="here"></span><span id="mapstat" class="note"></span></div>
   <div class="here" id="hidden" hidden></div>
-  <div class="mapwrap"><div id="map"></div><div class="overlay" id="mapmsg" hidden></div></div>
+  <div class="mapwrap"><div id="map"></div><button class="fsbtn" id="map-fs" type="button">⤢ Full screen</button><div class="overlay" id="mapmsg" hidden></div></div>
   <p class="note">Mountain view looks up the slope from the base, like a trail map: drag to move, pinch to zoom, two fingers to tilt or turn. Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
  </section>
 
  <section id="v-trail" hidden>
   <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
   <div class="chips" id="tm-list"></div>
-  <div class="mapwrap"><div id="tmap"></div><div class="overlay" id="tm-empty"></div></div>
+  <div class="mapwrap"><div id="tmap"></div><button class="fsbtn" id="tm-fs" type="button" hidden>⤢ Full screen</button><div class="overlay" id="tm-empty"></div></div>
   <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
  </section>
 
@@ -517,7 +522,7 @@ async function loadTrail(){
  if(!maps.some(m=>m.id===tmSel))tmSel=maps.length?maps[maps.length-1].id:null;
  $("#tm-list").innerHTML=maps.map(m=>`<button class="chip" data-id="${m.id}" aria-pressed="${m.id===tmSel}">${esc(m.name)}<span class="x" data-del="${m.id}" aria-label="Remove ${esc(m.name)}">×</span></button>`).join("");
  const m=maps.find(x=>x.id===tmSel);
- $("#tm-empty").hidden=!!m;
+ $("#tm-empty").hidden=!!m;$("#tm-fs").hidden=!m;
  if(!m){$("#tm-empty").innerHTML=`<div><b>No ${esc(r.name)} trail map on this phone yet.</b><p>1. Tap <b>Open the official trail map</b> and download the map image or PDF from the resort's site.</p><p>2. Tap <b>Save a map to this phone</b> and pick that file. Add more than one if the resort has several (front side, back bowls).</p></div>`;if(tmLayer){tmLayer.remove();tmLayer=null}return}
  if(!window.L)return;
  if(!tmap){tmap=L.map("tmap",{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:.25,attributionControl:false})}
@@ -525,6 +530,16 @@ async function loadTrail(){
  const b=[[0,0],[m.h,m.w]];tmLayer&&tmLayer.remove();tmLayer=L.imageOverlay(tmUrl,b).addTo(tmap);
  setTimeout(()=>{tmap.invalidateSize();tmap.setMaxBounds([[-m.h*.25,-m.w*.25],[m.h*1.25,m.w*1.25]]);tmap.fitBounds(b)},30);
 }
+let fsWrap=null;
+function fsRefit(){setTimeout(()=>{sizeMap();if(tmap){const b=tmLayer&&tmLayer.getBounds();tmap.invalidateSize();if(b)tmap.fitBounds(b)}},80)}
+function setFs(w){const was=fsWrap;if(was){was.classList.remove("fs");was.querySelector(".fsbtn").textContent="⤢ Full screen"}
+ fsWrap=w;document.body.classList.toggle("fsmode",!!w);
+ if(w){w.classList.add("fs");w.querySelector(".fsbtn").textContent="✕ Close";if(w.requestFullscreen&&!document.fullscreenElement)w.requestFullscreen().catch(()=>{})}
+ else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ fsRefit()}
+document.querySelectorAll(".fsbtn").forEach(b=>b.onclick=()=>{const w=b.parentNode;setFs(fsWrap===w?null:w)});
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&fsWrap)setFs(null)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fsWrap)setFs(null)});
 $("#tm-copy").onclick=async()=>{const u=$("#tm-open").href;try{await navigator.clipboard.writeText(u);$("#tm-copy").textContent="Copied. Paste it in your browser"}catch(e){$("#tm-copy").textContent="Couldn't copy";$("#tm-note").textContent="Link: "+u}};
 $("#tm-list").onclick=async e=>{const d=e.target.closest("[data-del]");if(d){e.stopPropagation();const b=d.closest(".chip");if(b.dataset.sure){await DB.del(+d.dataset.del).catch(()=>{});loadTrail()}else{b.dataset.sure=1;d.textContent=" tap again to remove"}return}
  const c=e.target.closest("[data-id]");if(c){tmSel=+c.dataset.id;loadTrail()}};
