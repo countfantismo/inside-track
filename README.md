@@ -8,7 +8,7 @@ A phone-first ski resort guide in the spirit of the old magazine "Inside Track" 
 - **Snow:** 7-day snowfall, temperature and wind forecast (Open-Meteo, free, no key), with links to OpenSnow and the avalanche forecast.
 - **My day:** GPS tracking of distance, vertical, top speed and your line on the map. Data stays on the phone.
 
-The app is `index.html`, plus a home-screen icon (`icon-*.png`, `icon.svg`), `manifest.webmanifest` and `sw.js` for offline use. No build step, no accounts.
+The app is `index.html`, plus a home-screen icon (`icon-*.png`, `apple-touch-icon.png`, `favicon.png`), `manifest.webmanifest` and `sw.js` for offline use. No build step, no accounts.
 
 Once hosted, the app works offline: the guide, your saved trail maps, and any resort's live map you've already opened all load with no signal. The forecast and new map areas need a connection.
 

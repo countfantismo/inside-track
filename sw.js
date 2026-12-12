@@ -1,7 +1,7 @@
 // Offline support: the app shell and libraries come from cache when there's no signal.
 // Map tiles, map data and forecasts use the network first, then fall back to cache.
-const V="inside-track-v1";
-const SHELL=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const V="inside-track-v2";
+const SHELL=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png","./favicon.png"];
 const LIBS=[
  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js","https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"];
 self.addEventListener("install",e=>{e.waitUntil((async()=>{const c=await caches.open(V);await c.addAll(SHELL);await Promise.all(LIBS.map(u=>c.add(u).catch(()=>{})));await self.skipWaiting()})())});
