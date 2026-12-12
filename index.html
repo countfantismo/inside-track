@@ -625,7 +625,10 @@ $("#rec").onclick=()=>{if(typeof watch==="number"){stopRec();$("#recmsg").textCo
  if(!navigator.geolocation){geoErr();return}
  try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";}catch(e){geoErr()}};
 $("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
-$("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);(gl||map)&&goTo([p.coords.latitude,p.coords.longitude])},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
+$("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);const ll=[p.coords.latitude,p.coords.longitude],km=hav(ll,cur.c)/1000;
+  if(km>25){const mi=Math.round(km/1.609),r=cur;$("#here").innerHTML=`You're ${mi.toLocaleString()} miles from ${esc(r.name)}, so the map stays on the mountain. <button class="btn alt" id="gofar">Show me anyway</button>`;
+   $("#gofar").onclick=()=>{(gl||map)&&goTo(ll);$("#here").innerHTML=`<button class="btn alt" id="goback">Back to ${esc(r.name)}</button>`;$("#goback").onclick=()=>{setView(cur,true);$("#here").textContent=""}};return}
+  (gl||map)&&goTo(ll)},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
 $("#vmode").onclick=()=>{if(!gl)return;glMode=glMode==="mtn"?"top":"mtn";store.set("view",glMode);$("#vmode").textContent=glMode==="mtn"?"Top down":"Mountain view";glCam(cur,glMode,true)};
 /* "My day" shows the map too */
 const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
