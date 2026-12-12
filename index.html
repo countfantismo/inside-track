@@ -98,8 +98,10 @@ body:not([data-v=guide]) .blurb,body:not([data-v=guide]) .stats,body:not([data-v
 label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #tmap{background:#fff}.chip .x{margin-left:4px;font-weight:800;color:var(--mute)}
 [hidden]{display:none!important}
-.leaflet-container{font:14px Inter,system-ui,sans-serif}
+.leaflet-container,.maplibregl-map{font:14px Inter,system-ui,sans-serif}
+.leaflet-popup-content-wrapper,.maplibregl-popup-content{color:#12171c}.maplibregl-ctrl-attrib{color:#12171c}
 .lbl{background:var(--acc);color:#fff;font:700 12px/1.2 Inter,sans-serif;padding:3px 7px;border-radius:4px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px #0005;width:max-content}
+#map.far .lbl:not(.svc){font-size:0;padding:0;width:14px;height:14px;border-radius:50%;border:2px solid #fff}#map.far .lbl.h{background:#e0c341}
 .lbl.h{background:#fff7c2;color:#222;border:1px dashed #222;font-weight:600}
 .lbl.svc{background:#fff;color:#12171c;border:1px solid #12171c;border-radius:50%;width:22px;height:22px;padding:0;display:grid;place-items:center;font-size:12px}
 .me{width:18px;height:18px;border-radius:50%;background:#1f6fd1;border:3px solid #fff;box-shadow:0 0 0 6px #1f6fd155}
@@ -144,9 +146,9 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  <section id="v-map" hidden>
   <p class="hint">Tap a layer to show or hide it. Chips with a ✓ are showing.</p>
   <div class="chips" id="layers" aria-label="Map layers"></div>
-  <div class="here"><button class="btn alt" id="locate">Show where I am</button><span id="here"></span><span id="mapstat" class="note"></span></div>
+  <div class="here"><button class="btn alt" id="vmode" hidden>Top down</button><button class="btn alt" id="locate">Show where I am</button><span id="here"></span><span id="mapstat" class="note"></span></div>
   <div class="mapwrap"><div id="map"></div><div class="overlay" id="mapmsg" hidden></div></div>
-  <p class="note">Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
+  <p class="note">Mountain view looks up the slope from the base, like a trail map: drag to move, pinch to zoom, two fingers to tilt or turn. Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
  </section>
 
  <section id="v-trail" hidden>
@@ -331,7 +333,7 @@ $("#resort").onchange=()=>$("#resort").value&&pick($("#resort").value);
 
 /* Guide */
 $("#cats").innerHTML=CATS.map(c=>`<button class="chip" data-c="${c[0]}" aria-pressed="${catOn[c[0]]}">${c[1]}</button>`).join("");
-$("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;catOn[b.dataset.c]=!catOn[b.dataset.c];b.setAttribute("aria-pressed",catOn[b.dataset.c]);store.set("cats",catOn);renderGuide();if(map)drawOverlays()};
+$("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;catOn[b.dataset.c]=!catOn[b.dataset.c];b.setAttribute("aria-pressed",catOn[b.dataset.c]);store.set("cats",catOn);renderGuide();if(map||gl)drawOverlays()};
 function renderGuide(){
  const r=cur;
  $("#guide").innerHTML=CATS.filter(c=>catOn[c[0]]&&r.t[c[0]]).map(c=>`<div class="cat"><h2>${c[1]}</h2><ul>${r.t[c[0]].map(t=>`<li><b>${esc(t[0])}</b>${r.sep||" "}${esc(t[1])}${t[2]?` <button class="pin" data-m="${esc(t[2])}">Show on map</button>`:""}</li>`).join("")}</ul></div>`).join("")||`<div class="empty">Turn on a section above to see tips.</div>`;
@@ -353,7 +355,11 @@ document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[
 function drawChips(){$("#layers").innerHTML=`<button class="chip all" data-all="1">Show all</button><button class="chip all" data-all="0">Hide all</button>`+LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria-pressed="${layOn[l[0]]}" style="--c:${l[2]}"><i class="${l[3]||""}"></i>${l[1]}</button>`).join("")}
 drawChips();
 $("#layers").onclick=e=>{const a=e.target.closest("[data-all]");if(a){LAYERS.forEach(l=>layOn[l[0]]=a.dataset.all==="1");store.set("layers",layOn);drawChips();applyLayers();return}const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
-function applyLayers(){if(!map)return;for(const k in groups){layOn[k]?groups[k].addTo(map):groups[k].remove()}}
+function applyLayers(){
+ if(gl){for(const [k] of KEYS)for(const pre of ["l-","t-"])gl.getLayer(pre+k)&&gl.setLayoutProperty(pre+k,"visibility",layOn[k]?"visible":"none");
+  gl.getLayer("hit")&&gl.setFilter("hit",["in",["get","k"],["literal",KEYS.map(x=>x[0]).filter(k=>layOn[k])]]);
+  for(const k in glMk)glMk[k].forEach(m=>layOn[k]?m.addTo(gl):m.remove());return}
+ if(!map)return;for(const k in groups){layOn[k]?groups[k].addTo(map):groups[k].remove()}}
 function msg(html){const m=$("#mapmsg");m.hidden=!html;m.innerHTML=html||""}
 const PREVIEW=/claude|anthropic/.test(location.hostname)||location.protocol==="file:";
 const offline=`<div><b>The live map needs the hosted app.</b><p>This preview can't reach map servers, GPS or forecasts. Open Inside Track from its own web address (see the README) for the live trail map, your position and the snow forecast. The Guide tab works everywhere.</p></div>`;
@@ -380,45 +386,115 @@ async function fetchOSM(r){
  const d=j.elements.map(e=>({k:e.type,t:e.tags||{},g:e.geometry?e.geometry.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)]):[[e.lat,e.lon]]}));
  store.set("osm:"+r.id,{t:Date.now(),d});return d;
 }
-async function loadMap(){
- if(!window.L){msg(PREVIEW?offline:`<div><b>The map library didn't load.</b><p>Check your connection, then reopen the app.</p></div>`);return}
- if(!map){
-  map=L.map("map",{zoomControl:true,attributionControl:true});
-  L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap contributors, SRTM · OpenTopoMap (CC-BY-SA)"}).addTo(map);
+/* 3D mountain view (MapLibre): look up the mountain from the base, the way a painted trail map does.
+   VB = the compass direction you face standing at the base looking up (0 north, 90 east, 180 south, 270 west). */
+const VB={alta:180,snowbird:180,snowbasin:250,bigsky:270,mammoth:210,vail:180,parkcity:270,aspen:225,sunvalley:225,jackson:270,targhee:90,taos:180,sugarbowl:180,revelstoke:100,sunpeaks:350,panorama:260,lakelouise:0,sunshine:200,marmot:260,sugarloaf:330,sundayriver:340,whiteface:270,bromont:180,lemassif:330};
+const GLB="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/";
+const KEYS=[["green","#2e9e44"],["blue","#1f6fd1"],["black","#111111"],["dbl","#111111"],["park","#f39c12"],["lift","#d22222"]];
+const KNAME={green:"Green",blue:"Blue",black:"Black",dbl:"Double black",park:"Terrain park",lift:"Lift"};
+let gl=null,useGL=null,glMk={},glMe=null,glMode=store.get("view","mtn");
+function canGL(){try{const c=document.createElement("canvas");return !!(c.getContext("webgl2")||c.getContext("webgl"))}catch(e){return false}}
+async function ensureGL(){
+ if(window.maplibregl)return true;
+ if(PREVIEW||!canGL())return false;
+ try{const l=document.createElement("link");l.rel="stylesheet";l.href=GLB+"maplibre-gl.css";document.head.append(l);await lib(GLB+"maplibre-gl.js");return !!window.maplibregl}catch(e){return false}
+}
+const DEM={type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14,attribution:"Terrain: Mapzen, AWS Open Data"};
+const STYLE={version:8,glyphs:"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+ sources:{dem:DEM,shade:DEM,omt:{type:"vector",url:"https://tiles.openfreemap.org/planet",attribution:"OpenFreeMap © OpenMapTiles © OpenStreetMap contributors"}},
+ layers:[
+  {id:"bg",type:"background",paint:{"background-color":"#f3f6f9"}},
+  {id:"wood",type:"fill",source:"omt","source-layer":"landcover",filter:["==",["get","class"],"wood"],paint:{"fill-color":"#4f6f55","fill-opacity":.5}},
+  {id:"water",type:"fill",source:"omt","source-layer":"water",paint:{"fill-color":"#a7c8e2"}},
+  {id:"shade",type:"hillshade",source:"shade",paint:{"hillshade-shadow-color":"#4d6280","hillshade-highlight-color":"#ffffff","hillshade-accent-color":"#6f83a3","hillshade-exaggeration":.65,"hillshade-illumination-direction":315}},
+  {id:"roads",type:"line",source:"omt","source-layer":"transportation",filter:["!=",["get","class"],"path"],paint:{"line-color":"#8d969e","line-width":1}},
+  {id:"bldg",type:"fill",source:"omt","source-layer":"building",paint:{"fill-color":"#a8958a"}},
+  {id:"peaks",type:"symbol",source:"omt","source-layer":"mountain_peak",layout:{"text-field":["concat",["get","name"],["case",["has","ele_ft"],["concat","\n",["to-string",["get","ele_ft"]]," ft"],""]],"text-font":["Noto Sans Bold"],"text-size":12,"text-anchor":"bottom","text-offset":[0,-.3]},paint:{"text-color":"#12171c","text-halo-color":"#fff","text-halo-width":1.5}}
+ ],
+ terrain:{source:"dem",exaggeration:1.25}};
+function glCam(r,mode,ease){
+ const bearing=mode==="mtn"?(VB[r.id]??0):0,pitch=mode==="mtn"?62:0;
+ const c=gl.cameraForBounds([[r.bb[1],r.bb[0]],[r.bb[3],r.bb[2]]],{bearing,padding:16});if(!c)return;
+ const v={center:c.center,zoom:c.zoom+(pitch?.35:0),bearing,pitch};ease?gl.easeTo({...v,duration:900}):gl.jumpTo(v);
+}
+async function initGL(r){
+ gl=new maplibregl.Map({container:"map",style:STYLE,center:[r.c[1],r.c[0]],zoom:12,maxPitch:75,attributionControl:{compact:true}});
+ gl.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-left");
+ await new Promise((ok,no)=>{const t=setTimeout(ok,10000);gl.once("load",()=>{clearTimeout(t);ok()})});
+ gl.addSource("ski",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+ gl.addSource("track",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+ for(const [k,c] of KEYS){
+  gl.addLayer({id:"l-"+k,type:"line",source:"ski",filter:["==",["get","k"],k],layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":c,"line-width":["interpolate",["linear"],["zoom"],12,k==="lift"?1.5:2,16,k==="lift"?3:5],...(k==="dbl"?{"line-dasharray":[2,1.2]}:{})}});
+  gl.addLayer({id:"t-"+k,type:"symbol",source:"ski",filter:["==",["get","k"],k],minzoom:12.5,layout:{"symbol-placement":"line","text-field":["get","n"],"text-font":["Noto Sans Bold"],"text-size":12,"text-max-angle":45,"symbol-spacing":220},paint:{"text-color":k==="lift"?"#a01010":"#12171c","text-halo-color":"rgba(255,255,255,.92)","text-halo-width":1.6}});
  }
+ gl.addLayer({id:"trk",type:"line",source:"track",paint:{"line-color":"#1f6fd1","line-width":4}});
+ gl.addLayer({id:"hit",type:"line",source:"ski",paint:{"line-width":20,"line-opacity":0}});
+ gl.on("click","hit",e=>{const q=e.features[0].properties;new maplibregl.Popup({offset:6}).setLngLat(e.lngLat).setHTML(`<b>${esc(q.n||(q.k==="lift"?"Lift":"Unnamed run"))}</b><br>${esc(KNAME[q.k]||"")}`).addTo(gl)});
+ gl.on("mouseenter","hit",()=>gl.getCanvas().style.cursor="pointer");gl.on("mouseleave","hit",()=>gl.getCanvas().style.cursor="");
+ const far=()=>$("#map").classList.toggle("far",gl.getZoom()<14);gl.on("zoom",far);far();
+ setTimeout(()=>document.querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show").forEach(e=>e.classList.remove("maplibregl-compact-show")),1500);
+ $("#vmode").hidden=false;$("#vmode").textContent=glMode==="mtn"?"Top down":"Mountain view";
+}
+function glData(){
+ const f=[];for(const e of osm.d){const t=e.t;if(e.g.length<2)continue;const c=e.g.map(p=>[p[1],p[0]]);
+  if(t["piste:type"]){const park=t["piste:type"]==="snow_park"||/terrain park|\bpark\b/i.test(t.name||"");f.push({type:"Feature",properties:{k:park?"park":diff(t),n:t.name||""},geometry:{type:"LineString",coordinates:c}})}
+  else if(t.aerialway&&!/station|pylon/.test(t.aerialway))f.push({type:"Feature",properties:{k:"lift",n:t.name||""},geometry:{type:"LineString",coordinates:c}})}
+ return{type:"FeatureCollection",features:f};
+}
+/* Pins work on both maps */
+function clearPins(keys){keys.forEach(k=>{if(gl){(glMk[k]||[]).forEach(m=>m.remove());glMk[k]=[]}else{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()}})}
+function addPin(key,p,html,pop){
+ if(gl){const el=document.createElement("div");el.innerHTML=html;const m=new maplibregl.Marker({element:el.firstElementChild}).setLngLat([p[1],p[0]]).setPopup(new maplibregl.Popup({offset:14}).setHTML(pop));(glMk[key]=glMk[key]||[]).push(m)}
+ else L.marker(p,{icon:L.divIcon({className:"",html,iconSize:null})}).bindPopup(pop).addTo(groups[key]);
+}
+function setView(r,ease){if(gl)glCam(r,glMode,ease);else map.fitBounds([[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]])}
+function goTo(p){if(gl)gl.flyTo({center:[p[1],p[0]],zoom:15.5,pitch:glMode==="mtn"?62:0});else map.setView(p,15)}
+function sizeMap(){setTimeout(()=>{gl?gl.resize():map&&map.invalidateSize()},50)}
+
+async function loadMap(){
  const r=cur;
+ if(useGL===null)useGL=await ensureGL();
+ if(useGL&&!gl){try{await initGL(r)}catch(e){useGL=false;try{gl&&gl.remove()}catch(_){}gl=null;$("#map").innerHTML=""}}
+ if(!useGL){
+  if(!window.L){msg(PREVIEW?offline:`<div><b>The map library didn't load.</b><p>Check your connection, then reopen the app.</p></div>`);return}
+  if(!map){map=L.map("map",{zoomControl:true,attributionControl:true});map.on("zoomend",()=>$("#map").classList.toggle("far",map.getZoom()<14));
+   L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap contributors, SRTM · OpenTopoMap (CC-BY-SA)"}).addTo(map)}
+ }
+ if(cur!==r)return;
  if(!osm||osm.id!==r.id){
-  map.fitBounds([[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]]);
+  setView(r);
   msg(`<div><b>Loading ${esc(r.name)} runs and lifts…</b></div>`);
   $("#mapstat").textContent="";
   try{const d=await fetchOSM(r);if(cur!==r)return;osm={id:r.id,d};msg("");drawBase();drawOverlays();
    const n=(k,w,ws)=>{const c=d.filter(k).length;return c+" "+(c===1?w:ws)};$("#mapstat").textContent=[n(e=>e.t["piste:type"],"run","runs"),n(e=>e.t.aerialway&&!/station|pylon/.test(e.t.aerialway),"lift","lifts"),n(e=>e.t.amenity&&e.t.amenity!=="toilets","place to eat or drink","places to eat or drink")].join(" · ")}
   catch(e){if(cur!==r)return;if(PREVIEW){msg(offline);return}
-   msg("");$("#mapstat").innerHTML=`<span><b>Runs and lifts didn't load:</b> ${esc(e.message||"unknown error")}. The topo map and your location still work.</span> <button class="btn alt" id="retry">Try again</button>`;
+   msg("");$("#mapstat").innerHTML=`<span><b>Runs and lifts didn't load:</b> ${esc(e.message||"unknown error")}. The map and your location still work.</span> <button class="btn alt" id="retry">Try again</button>`;
    $("#retry").onclick=()=>{$("#mapstat").textContent="";loadMap()};return}
  }
- setTimeout(()=>map.invalidateSize(),50);
- if(focusName){const f=findNamed(focusName,osm.d.some(x=>x.t.amenity&&(x.t.name||"").toLowerCase().includes(focusName.toLowerCase())));focusName=null;if(f){map.setView(f,15);}}
+ sizeMap();renderTrack();
+ if(focusName){const f=findNamed(focusName,osm.d.some(x=>x.t.amenity&&(x.t.name||"").toLowerCase().includes(focusName.toLowerCase())));focusName=null;if(f)goTo(f)}
 }
 function mid(g){return g[Math.floor(g.length/2)]}
 function findNamed(n,place){if(!osm||!n)return null;const s=n.toLowerCase();const hit=x=>(x.t.name||"").toLowerCase().includes(s);const pref=osm.d.filter(x=>hit(x)&&(!place||x.t.amenity)).sort((a,b)=>(place?!a.t.amenity-!b.t.amenity:!!a.t.amenity-!!b.t.amenity));const e=pref[0];return e?mid(e.g):null}
 function drawBase(){
- ["green","blue","black","dbl","lift","park","food","wc"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()});
+ clearPins(["food","wc"]);
+ if(gl)gl.getSource("ski").setData(glData());
+ else{["green","blue","black","dbl","lift","park"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()})}
  for(const e of osm.d){
   const t=e.t,nm=t.name?esc(t.name):"";
+  if(t.amenity){const wc=t.amenity==="toilets";addPin(wc?"wc":"food",e.g.length>1?mid(e.g):e.g[0],`<div class="lbl svc">${wc?"WC":"F"}</div>`,`<b>${nm||(wc?"Restrooms":"Food")}</b><br>${esc(t.amenity.replace(/_/g," "))}`);continue}
+  if(gl)continue;
   if(t["piste:type"]==="snow_park"||(t["piste:type"]&&/terrain park|\bpark\b/i.test(t.name||""))){L.polyline(e.g,{color:"#f39c12",weight:5}).bindPopup(`<b>${nm||"Terrain park"}</b><br>Terrain park`).addTo(groups.park);continue}
-  if(t["piste:type"]){const d=diff(t);L.polyline(e.g,{color:COL[d],weight:d==="dbl"?4:3,dashArray:d==="dbl"?"8 5":null,opacity:.9}).bindPopup(`<b>${nm||"Unnamed run"}</b><br>${{green:"Green",blue:"Blue",black:"Black",dbl:"Double black"}[d]}`).addTo(groups[d]);continue}
-  if(t.aerialway){if(/station|pylon/.test(t.aerialway))continue;L.polyline(e.g,{color:"#d22",weight:3}).bindPopup(`<b>${nm||"Lift"}</b><br>${esc(t.aerialway.replace(/_/g," "))}`).addTo(groups.lift);continue}
-  if(t.amenity){const wc=t.amenity==="toilets";const p=e.g.length>1?mid(e.g):e.g[0];
-   L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl svc">${wc?"WC":"F"}</div>`,iconSize:[22,22]})}).bindPopup(`<b>${nm||(wc?"Restrooms":"Food")}</b><br>${esc(t.amenity.replace(/_/g," "))}`).addTo(groups[wc?"wc":"food"])}
+  if(t["piste:type"]){const d=diff(t);L.polyline(e.g,{color:COL[d],weight:d==="dbl"?4:3,dashArray:d==="dbl"?"8 5":null,opacity:.9}).bindPopup(`<b>${nm||"Unnamed run"}</b><br>${KNAME[d]}`).addTo(groups[d]);continue}
+  if(t.aerialway){if(/station|pylon/.test(t.aerialway))continue;L.polyline(e.g,{color:"#d22",weight:3}).bindPopup(`<b>${nm||"Lift"}</b><br>${esc(t.aerialway.replace(/_/g," "))}`).addTo(groups.lift)}
  }
  applyLayers();
 }
 function drawOverlays(){
- if(!osm)return;["tips","honest"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()});
+ if(!osm)return;clearPins(["tips","honest"]);
  const r=cur;
- CATS.forEach(c=>{if(!catOn[c[0]])return;(r.t[c[0]]||[]).forEach(t=>{const p=findNamed(t[2],c[0]==="lunch"||c[0]==="apres");if(p)L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl">${esc(t[0].replace(/[.,]$/,""))}</div>`,iconSize:null})}).bindPopup(`<b>${c[1]}</b><br><b>${esc(t[0])}</b> ${esc(t[1])}`).addTo(groups.tips)})});
- r.h.forEach(x=>{const p=findNamed(x[2]);if(p)L.marker(p,{icon:L.divIcon({className:"",html:`<div class="lbl h">${esc(x[0])}</div>`,iconSize:null})}).bindPopup(`<b>Honest take: ${esc(x[0])}</b><br>${esc(x[1])}`).addTo(groups.honest)});
+ CATS.forEach(c=>{if(!catOn[c[0]])return;(r.t[c[0]]||[]).forEach(t=>{const p=findNamed(t[2],c[0]==="lunch"||c[0]==="apres");if(p)addPin("tips",p,`<div class="lbl">${esc(t[0].replace(/[.,]$/,""))}</div>`,`<b>${c[1]}</b><br><b>${esc(t[0])}</b> ${esc(t[1])}`)})});
+ r.h.forEach(x=>{const p=findNamed(x[2]);if(p)addPin("honest",p,`<div class="lbl h">${esc(x[0])}</div>`,`<b>Honest take: ${esc(x[0])}</b><br>${esc(x[1])}`)});
  applyLayers();
 }
 
@@ -492,11 +568,13 @@ let watch=null,day=store.get("day",[]);
 function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function stats(){let dist=0,down=0,top=0;for(let i=1;i<day.length;i++){const a=day[i-1],b=day[i],m=hav(a,b),s=(b[3]-a[3])/1000;dist+=m;if(a[2]!=null&&b[2]!=null&&a[2]-b[2]>1)down+=a[2]-b[2];if(s>0&&m/s<45)top=Math.max(top,m/s)}return{dist,down,top,mins:day.length>1?(day[day.length-1][3]-day[0][3])/6e4:0}}
 function renderTrack(){const s=stats();$("#kpis").innerHTML=[[`${(s.dist/1609.34).toFixed(1)} mi`,"Distance"],[`${Math.round(s.down*3.281).toLocaleString()} ft`,"Vertical skied"],[`${Math.round(s.top*2.237)} mph`,"Top speed"],[`${Math.floor(s.mins/60)}h ${Math.round(s.mins%60)}m`,"On the hill"]].map(k=>`<div><b class="big">${k[0]}</b><span>${k[1]}</span></div>`).join("");
- if(map&&window.L){trackLine&&trackLine.remove();if(day.length>1)trackLine=L.polyline(day.map(p=>[p[0],p[1]]),{color:"#1f6fd1",weight:4}).addTo(map)}}
+ if(gl&&gl.getSource("track"))gl.getSource("track").setData({type:"FeatureCollection",features:day.length>1?[{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:day.map(p=>[p[1],p[0]])}}]:[]});
+ else if(map&&window.L){trackLine&&trackLine.remove();if(day.length>1)trackLine=L.polyline(day.map(p=>[p[0],p[1]]),{color:"#1f6fd1",weight:4}).addTo(map)}}
 function nearest(p){if(!osm)return null;let best=null,bd=1e9;for(const e of osm.d){if(!e.t["piste:type"]&&!e.t.aerialway)continue;for(const g of e.g){const d=hav(p,g);if(d<bd){bd=d;best=e}}}return bd<120?best:null}
 function onPos(pos){if(typeof watch==="number")$("#recmsg").textContent="Tracking…";const c=pos.coords,p=[c.latitude,c.longitude,c.altitude,pos.timestamp];
  if(watch!==null&&watch!=="once"){const last=day[day.length-1];if(!last||hav(last,p)>8){day.push(p);store.set("day",day)}renderTrack()}
- if(map){meLayer&&meLayer.remove();meLayer=L.marker([p[0],p[1]],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(map)}
+ if(gl){if(!glMe){const el=document.createElement("div");el.className="me";glMe=new maplibregl.Marker({element:el}).setLngLat([p[1],p[0]]).addTo(gl)}else glMe.setLngLat([p[1],p[0]])}
+ else if(map){meLayer&&meLayer.remove();meLayer=L.marker([p[0],p[1]],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(map)}
  const n=nearest(p);$("#here").innerHTML=n?`You're on or near <b>${esc(n.t.name||"an unnamed "+(n.t.aerialway?"lift":"run"))}</b>${n.t["piste:type"]?" ("+{green:"green",blue:"blue",black:"black",dbl:"double black"}[diff(n.t)]+")":""}`:`<span class="note">Location found${c.accuracy?` (±${Math.round(c.accuracy)} m)`:""}.</span>`;
 }
 function geoErr(e){if(e&&e.code&&e.code!==1&&typeof watch==="number"){$("#recmsg").textContent="Weak GPS signal, still trying…";return}$("#recmsg").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone.";stopRec()}
@@ -505,10 +583,11 @@ $("#rec").onclick=()=>{if(typeof watch==="number"){stopRec();$("#recmsg").textCo
  if(!navigator.geolocation){geoErr();return}
  try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";}catch(e){geoErr()}};
 $("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
-$("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);map&&map.setView([p.coords.latitude,p.coords.longitude],15)},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
+$("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);(gl||map)&&goTo([p.coords.latitude,p.coords.longitude])},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
+$("#vmode").onclick=()=>{if(!gl)return;glMode=glMode==="mtn"?"top":"mtn";store.set("view",glMode);$("#vmode").textContent=glMode==="mtn"?"Top down":"Mountain view";glCam(cur,glMode,true)};
 /* "My day" shows the map too */
 const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
-const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v)};
+const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v);if(gl||map)sizeMap()};
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
 /* Boot */

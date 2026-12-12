@@ -4,7 +4,7 @@ A phone-first ski resort guide in the spirit of the old magazine "Inside Track" 
 
 - **Guide:** powder day, day after, premier runs, expert terrain, hike-to terrain, hidden stashes, lunch and après for each resort. Filter by pass (Ikon, Epic, Mountain Collective, Indy) and resort.
 - **Trail map:** opens the resort's official trail map, and saves a copy (image or PDF) to the phone for offline pinch-zoom.
-- **Live map:** live runs (green, blue, black, double black), lifts, terrain parks, food and restrooms from OpenStreetMap, plus Inside Track pins and an honest-map layer. Each resort's map data is cached on the phone for a week, so it still loads when cell signal is patchy.
+- **Live map:** a 3D mountain view that looks up the slope from the base, like a painted trail map, with shaded snow relief, forests, peak names and run names written along the runs. Toggle green / blue / black / double-black runs, lifts, terrain parks, food and restrooms, plus Inside Track pins and an honest-map layer. A **Top down** button switches to a flat north-up map. Phones without 3D support get a flat topo map instead. Run data comes from OpenStreetMap and is saved on the phone for a week, so it loads with patchy signal.
 - **Snow:** 7-day snowfall, temperature and wind forecast (Open-Meteo, free, no key), with links to OpenSnow and the avalanche forecast.
 - **My day:** GPS tracking of distance, vertical, top speed and your line on the map. Data stays on the phone.
 
@@ -23,6 +23,12 @@ GPS, the live map and the forecast need the app served from a real `https://` ad
 Then, on the phone, open the link and add it to the home screen. On iPhone: Share → Add to Home Screen. On Android: menu → Install app. It then opens full-screen like an app.
 
 Link straight to a resort with a hash, e.g. `…/#snowbird`, `…/#bigsky`.
+
+## Map services used
+
+All free, no accounts: OpenStreetMap run data (Overpass), OpenFreeMap base map and fonts, AWS Terrain Tiles for elevation, MapLibre GL for 3D, OpenTopoMap and Leaflet for the flat fallback, Open-Meteo for forecasts.
+
+Each resort's viewing direction (which way you face looking up the mountain) is set in `VB` in `index.html`; adjust it if a resort looks turned the wrong way.
 
 ## Add a resort
 
