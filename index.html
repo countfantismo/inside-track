@@ -147,6 +147,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
   <p class="hint">Tap a layer to show or hide it. Chips with a ✓ are showing.</p>
   <div class="chips" id="layers" aria-label="Map layers"></div>
   <div class="here"><button class="btn alt" id="vmode" hidden>Top down</button><button class="btn alt" id="locate">Show where I am</button><span id="here"></span><span id="mapstat" class="note"></span></div>
+  <div class="here" id="hidden" hidden></div>
   <div class="mapwrap"><div id="map"></div><div class="overlay" id="mapmsg" hidden></div></div>
   <p class="note">Mountain view looks up the slope from the base, like a trail map: drag to move, pinch to zoom, two fingers to tilt or turn. Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
  </section>
@@ -355,7 +356,11 @@ document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[
 function drawChips(){$("#layers").innerHTML=`<button class="chip all" data-all="1">Show all</button><button class="chip all" data-all="0">Hide all</button>`+LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria-pressed="${layOn[l[0]]}" style="--c:${l[2]}"><i class="${l[3]||""}"></i>${l[1]}</button>`).join("")}
 drawChips();
 $("#layers").onclick=e=>{const a=e.target.closest("[data-all]");if(a){LAYERS.forEach(l=>layOn[l[0]]=a.dataset.all==="1");store.set("layers",layOn);drawChips();applyLayers();return}const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
+function hiddenNote(){const off=LAYERS.filter(l=>["green","blue","black","dbl","lift"].includes(l[0])&&!layOn[l[0]]).map(l=>l[1]);const h=$("#hidden");h.hidden=!off.length;
+ h.innerHTML=off.length?`<span class="note">Hidden right now: ${off.map(esc).join(", ")}</span> <button class="btn alt" id="showall">Show all</button>`:"";
+ const b=$("#showall");if(b)b.onclick=()=>{LAYERS.forEach(l=>layOn[l[0]]=true);store.set("layers",layOn);drawChips();applyLayers()}}
 function applyLayers(){
+ hiddenNote();
  if(gl){for(const [k] of KEYS)for(const pre of ["l-","t-"])gl.getLayer(pre+k)&&gl.setLayoutProperty(pre+k,"visibility",layOn[k]?"visible":"none");
   gl.getLayer("hit")&&gl.setFilter("hit",["in",["get","k"],["literal",KEYS.map(x=>x[0]).filter(k=>layOn[k])]]);
   for(const k in glMk)glMk[k].forEach(m=>layOn[k]?m.addTo(gl):m.remove());return}
