@@ -49,9 +49,14 @@ nav.tabs button{background:none;border:0;color:var(--mute);min-height:48px;paddi
 nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
-.chip[aria-pressed=false]{color:var(--mute);background:var(--card);border-style:dashed}
-.chip[aria-pressed=false] i{opacity:.3}
-.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true]::before{content:"✓";font-weight:800;margin-right:-2px}
+.chip[aria-pressed=false]{color:var(--mute);background:transparent;border-color:var(--line)}
+.chip[aria-pressed=false] i{background:transparent;box-shadow:inset 0 0 0 2px var(--c);opacity:.6}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 2px var(--bg)}
+.chip.all{background:transparent;color:var(--ink);border-style:dashed}.chip.all::before{content:none}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 -8px}
+@media(max-width:600px){#layers{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}#layers .chip{flex:none}}
 .chip i.sq{border-radius:2px;transform:rotate(45deg)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 28px}
 .cat{border-top:3px solid var(--ink);padding:10px 0 16px}
@@ -137,9 +142,10 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  </section>
 
  <section id="v-map" hidden>
+  <p class="hint">Tap a layer to show or hide it. Chips with a ✓ are showing.</p>
   <div class="chips" id="layers" aria-label="Map layers"></div>
+  <div class="here"><button class="btn alt" id="locate">Show where I am</button><span id="here"></span><span id="mapstat" class="note"></span></div>
   <div class="mapwrap"><div id="map"></div><div class="overlay" id="mapmsg" hidden></div></div>
-  <div class="here"><button class="btn alt" id="locate">Show where I am</button><span id="here"></span></div>
   <p class="note">Runs, lifts, food and restrooms come live from OpenStreetMap, so coverage varies by resort. Always check the resort's official map and patrol signage. Inside Track pins land on the matching run when it has a name in the data.</p>
  </section>
 
@@ -344,8 +350,9 @@ function show(v){view=v;document.body.dataset.v=v;document.querySelectorAll("[ro
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
 /* Map */
-$("#layers").innerHTML=LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria-pressed="${layOn[l[0]]}" style="--c:${l[2]}"><i class="${l[3]||""}"></i>${l[1]}</button>`).join("");
-$("#layers").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
+function drawChips(){$("#layers").innerHTML=`<button class="chip all" data-all="1">Show all</button><button class="chip all" data-all="0">Hide all</button>`+LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria-pressed="${layOn[l[0]]}" style="--c:${l[2]}"><i class="${l[3]||""}"></i>${l[1]}</button>`).join("")}
+drawChips();
+$("#layers").onclick=e=>{const a=e.target.closest("[data-all]");if(a){LAYERS.forEach(l=>layOn[l[0]]=a.dataset.all==="1");store.set("layers",layOn);drawChips();applyLayers();return}const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
 function applyLayers(){if(!map)return;for(const k in groups){layOn[k]?groups[k].addTo(map):groups[k].remove()}}
 function msg(html){const m=$("#mapmsg");m.hidden=!html;m.innerHTML=html||""}
 const PREVIEW=/claude|anthropic/.test(location.hostname)||location.protocol==="file:";
@@ -355,7 +362,7 @@ function diff(t){const d=(t["piste:difficulty"]||"").toLowerCase();if(/novice|ea
 const COL={green:"#2e9e44",blue:"#1f6fd1",black:"#111",dbl:"#111"};
 
 async function fetchOSM(r){
- const cached=store.get("osm:"+r.id,null);if(cached&&Date.now()-cached.t<7*864e5)return cached.d;
+ let cached=store.get("osm:"+r.id,null);if(cached&&!(cached.d&&cached.d.length))cached=null;if(cached&&Date.now()-cached.t<7*864e5)return cached.d;
  const b=r.bb.join(",");
  const q=`[out:json][timeout:25];(way["piste:type"~"downhill|snow_park"](${b});way["aerialway"](${b});node["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b});way["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b}););out geom;`;
  /* The free OpenStreetMap servers are often busy: try each one in turn */
@@ -365,7 +372,7 @@ async function fetchOSM(r){
   const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),30000);
   try{const res=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
    if(!res.ok){why=res.status===429||res.status===504?"the map data servers are busy":"a map data server answered "+res.status;continue}
-   j=await res.json();if(j&&Array.isArray(j.elements))break;j=null;why="a map data server sent an unreadable answer"}
+   j=await res.json();if(j&&Array.isArray(j.elements)&&j.elements.length)break;why=j&&Array.isArray(j.elements)?"the map data server sent back no runs (it may be busy)":"a map data server sent an unreadable answer";j=null}
   catch(e){why=e.name==="AbortError"?"the map data servers took too long to answer":(navigator.onLine===false?"there's no internet connection":"the map data servers couldn't be reached")}
   finally{clearTimeout(to)}
  }
@@ -383,16 +390,18 @@ async function loadMap(){
  if(!osm||osm.id!==r.id){
   map.fitBounds([[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]]);
   msg(`<div><b>Loading ${esc(r.name)} runs and lifts…</b></div>`);
-  try{const d=await fetchOSM(r);if(cur!==r)return;osm={id:r.id,d};msg("");drawBase();drawOverlays()}
+  $("#mapstat").textContent="";
+  try{const d=await fetchOSM(r);if(cur!==r)return;osm={id:r.id,d};msg("");drawBase();drawOverlays();
+   const n=(k,w,ws)=>{const c=d.filter(k).length;return c+" "+(c===1?w:ws)};$("#mapstat").textContent=[n(e=>e.t["piste:type"],"run","runs"),n(e=>e.t.aerialway&&!/station|pylon/.test(e.t.aerialway),"lift","lifts"),n(e=>e.t.amenity&&e.t.amenity!=="toilets","place to eat or drink","places to eat or drink")].join(" · ")}
   catch(e){if(cur!==r)return;if(PREVIEW){msg(offline);return}
-   msg("");$("#here").innerHTML=`<span><b>Runs and lifts didn't load:</b> ${esc(e.message||"unknown error")}. The topo map and your location still work.</span> <button class="btn alt" id="retry">Try again</button>`;
-   $("#retry").onclick=()=>{$("#here").textContent="";loadMap()};return}
+   msg("");$("#mapstat").innerHTML=`<span><b>Runs and lifts didn't load:</b> ${esc(e.message||"unknown error")}. The topo map and your location still work.</span> <button class="btn alt" id="retry">Try again</button>`;
+   $("#retry").onclick=()=>{$("#mapstat").textContent="";loadMap()};return}
  }
  setTimeout(()=>map.invalidateSize(),50);
  if(focusName){const f=findNamed(focusName,osm.d.some(x=>x.t.amenity&&(x.t.name||"").toLowerCase().includes(focusName.toLowerCase())));focusName=null;if(f){map.setView(f,15);}}
 }
 function mid(g){return g[Math.floor(g.length/2)]}
-function findNamed(n,place){if(!osm||!n)return null;const s=n.toLowerCase();const hit=x=>(x.t.name||"").toLowerCase().includes(s);const pref=osm.d.filter(hit).sort((a,b)=>(place?!a.t.amenity-!b.t.amenity:!!a.t.amenity-!!b.t.amenity));const e=pref[0];return e?mid(e.g):null}
+function findNamed(n,place){if(!osm||!n)return null;const s=n.toLowerCase();const hit=x=>(x.t.name||"").toLowerCase().includes(s);const pref=osm.d.filter(x=>hit(x)&&(!place||x.t.amenity)).sort((a,b)=>(place?!a.t.amenity-!b.t.amenity:!!a.t.amenity-!!b.t.amenity));const e=pref[0];return e?mid(e.g):null}
 function drawBase(){
  ["green","blue","black","dbl","lift","park","food","wc"].forEach(k=>{groups[k]&&groups[k].remove();groups[k]=L.layerGroup()});
  for(const e of osm.d){
@@ -499,7 +508,7 @@ $("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day
 $("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);map&&map.setView([p.coords.latitude,p.coords.longitude],15)},e=>{$("#here").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone."},{enableHighAccuracy:true,timeout:15000})};
 /* "My day" shows the map too */
 const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
-const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,$("#locate").parentNode);_show(v)};
+const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v)};
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
 /* Boot */
