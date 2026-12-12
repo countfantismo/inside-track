@@ -29,6 +29,7 @@ header{background:var(--top);color:#fff;padding-top:calc(env(safe-area-inset-top
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:6px 12px}
 .brand{font:800 15px/1 Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:.02em;margin-right:auto}
 .themebtn{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:#1d252d;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.safety{border-left:4px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14.5px;margin:10px 0 0}
 .brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
 select,button,input{font:inherit;font-size:16px}
 select{appearance:none;background:#222b33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;color:#fff;border:1px solid #3a4652;border-radius:10px;min-height:44px;padding:0 34px 0 12px}
@@ -310,7 +311,7 @@ function pick(id){
  $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
  $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
  renderGuide();
- $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span>`;
+ $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
  osm=null;if(view==="trail")loadTrail();if(view==="map")loadMap();if(view==="snow")loadSnow();
 }
 $("#pass").onchange=()=>{const l=fillResorts();store.set("pass",$("#pass").value);if(l.length)pick(l.some(r=>r===cur)?cur.id:l[0].id);else{$("#guide").innerHTML=`<div class="empty">No ${esc(PN[$("#pass").value])} guides yet. Pick another pass to keep browsing.</div>`}};
@@ -321,7 +322,7 @@ $("#cats").innerHTML=CATS.map(c=>`<button class="chip" data-c="${c[0]}" aria-pre
 $("#cats").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;catOn[b.dataset.c]=!catOn[b.dataset.c];b.setAttribute("aria-pressed",catOn[b.dataset.c]);store.set("cats",catOn);renderGuide();if(map||gl)drawOverlays()};
 function renderGuide(){
  const r=cur;
- $("#guide").innerHTML=CATS.filter(c=>catOn[c[0]]&&r.t[c[0]]).map(c=>`<div class="cat"><h2>${c[1]}</h2><ul>${r.t[c[0]].map(t=>`<li><b>${esc(t[0])}</b>${r.sep||" "}${esc(t[1])}${t[2]?` <button class="pin" data-m="${esc(t[2])}">Show on map</button>`:""}</li>`).join("")}</ul></div>`).join("")||`<div class="empty">Turn on a section above to see tips.</div>`;
+ $("#guide").innerHTML=CATS.filter(c=>catOn[c[0]]&&r.t[c[0]]).map(c=>`<div class="cat"><h2>${c[1]}</h2><ul>${r.t[c[0]].map(t=>`<li><b>${esc(t[0])}</b>${r.sep||" "}${esc(t[1])}${t[2]?` <button class="pin" data-m="${esc(t[2])}">Show on map</button>`:""}</li>`).join("")}</ul>${c[0]==="hike"?`<p class="safety"><b>Be safe.</b> These tips are not a substitute for local knowledge or avalanche training. Check patrol openings, gate rules and the avalanche forecast, and never go beyond the ropes without a beacon, shovel, probe and partner.</p>`:""}</div>`).join("")||`<div class="empty">Turn on a section above to see tips.</div>`;
  const pn=r.passes.includes("mc")?"Mountain Collective: 2 days included, then 50% off. "+(r.pn||""):(r.pn||"");
  $("#rules").hidden=!r.rules&&!pn;$("#rules").innerHTML=(r.rules?`<p><b>Local rules.</b> ${esc(r.rules)}</p>`:"")+(pn?`<p><b>Pass notes.</b> ${esc(pn)}</p>`:"");
  $("#honest").innerHTML=`<h2>Honest trail map</h2><p>The r/skiing tradition: what the brochure won't tell you. Turn on "Honest map" in the Live map tab to see these on the mountain.</p><dl>${r.h.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl><p><a href="https://www.reddit.com/r/skiing/search/?q=${encodeURIComponent("honest trail map "+r.name)}">Find the community's honest maps for ${esc(r.name)} on Reddit</a></p>`;
@@ -499,6 +500,8 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
+/* Corrections go to the app's GitHub issues, pre-filled with the resort */
+function fixUrl(r){return`https://github.com/countfantismo/inside-track/issues/new?title=${encodeURIComponent("Correction: "+r.name)}&body=${encodeURIComponent(`Resort: ${r.name}\nSection (powder day, lunch, map, snow...):\nWhat's wrong:\nWhat it should say:\nHow you know (local, worked there, resort site...):\n`)}`}
 function host(u){return new URL(u).hostname.replace(/^www\./,"")}
 async function loadTrail(){
  const r=cur;$("#tm-open").href=`https://www.google.com/search?q=${encodeURIComponent(r.site?"site:"+host(r.site)+" trail map":r.name+" official trail map")}`;

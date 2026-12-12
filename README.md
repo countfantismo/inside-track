@@ -41,3 +41,11 @@ Copy one entry in the `R` array in `index.html`:
 - `h`: honest-map one-liners
 
 Set `draft:true` until someone who skis there has checked it.
+
+## Corrections
+
+Know a mountain better than this app does? Tap **Suggest a correction** at the bottom of any resort page, or [open an issue](https://github.com/countfantismo/inside-track/issues/new). Local knowledge is what makes these pages good.
+
+## Disclaimer
+
+Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort. Trail maps belong to the resorts; the app links to them and never hosts copies. Tips are not a substitute for local knowledge or avalanche training: check patrol openings, gate rules and the avalanche forecast before skiing hike-to or sidecountry terrain.
