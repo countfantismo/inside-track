@@ -30,6 +30,7 @@ header{background:var(--top);color:#fff;padding-top:calc(env(safe-area-inset-top
 .brand{font:800 15px/1 Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:.02em;margin-right:auto}
 .themebtn{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:#1d252d;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .nomap #tmap{display:none}.nomap .overlay{position:static;min-height:300px}
+.osswitch{display:flex;width:max-content;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0 2px}.osswitch button{min-height:36px;padding:0 16px;border:0;background:transparent;color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.osswitch button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .howto{text-align:left;max-width:46ch}.howto ol{padding-left:22px;margin:10px 0}.howto li{margin:6px 0}
 .safety{border-left:4px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14.5px;margin:10px 0 0}
 .brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
@@ -195,7 +196,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
   <p class="note">Keep the screen on for continuous tracking. Phones pause GPS in the background for web pages.</p>
  </section>
 </main>
-<footer class="wrap pad"><div class="src" id="src"></div></footer>
+<footer class="wrap pad"><div class="calbox howto" id="installbox" hidden></div><div class="src" id="src"></div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -318,7 +319,7 @@ function pick(id){
  $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
  $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
  renderGuide();
- $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><span>App version ${APPV}</span><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
+ $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><a href="#" id="installlink">Add this app to your phone</a><span>App version ${APPV}</span><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
  osm=null;if(view==="trail")loadTrail();if(view==="map")loadMap();if(view==="snow")loadSnow();
 }
 $("#pass").onchange=()=>{const l=fillResorts();store.set("pass",$("#pass").value);if(l.length)pick(l.some(r=>r===cur)?cur.id:l[0].id);else{$("#guide").innerHTML=`<div class="empty">No ${esc(PN[$("#pass").value])} guides yet. Pick another pass to keep browsing.</div>`}};
@@ -507,15 +508,23 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="25";
+const APPV="26";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
 function saveHow(){
- const ios=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Save to Photos</b>.<br><b>If it's a PDF:</b> tap the Share button, then <b>Save to Files</b>, and pick <b>On My iPhone</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Choose <b>Photo Library</b> for a picture, or <b>Choose File</b> → Browse → <b>On My iPhone</b> for a PDF. Don't see your file? Type part of its name in the <b>Search</b> box at the top of the picker. New files often aren't listed first.</li></ol><p><b>Quickest for a picture:</b> press and hold on it in Safari, tap <b>Copy</b>, then come back and tap <b>Paste a copied map</b>.</p><p class="note">Tip: Safari's Download button saves to iCloud Drive by default, which won't open with no signal. Save to Photos or Paste is the easy way.</p>`;
- const droid=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Download image</b>.<br><b>If it's a PDF:</b> tap it and let it download.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Pick the map from <b>Downloads</b> (or Photos / Gallery).</li></ol>`;
- const any=`<ol><li>Tap <b>Open the official trail map</b> and save the map picture or PDF from the resort's site to this device.</li><li>Tap <b>Save a map to this phone</b> and pick that file.</li></ol>`;
- return(IOS?ios:DROID?droid:any)+`<p class="note">Once saved, the map opens here with no signal. Add more than one if the resort has several (front side, back bowls).</p>`}
+ const ios=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Save to Photos</b>. (Or tap <b>Copy</b>, come back and tap <b>Paste a copied map</b>. That's the quickest.)<br><b>If it's a PDF:</b> tap the Share button, then <b>Save to Files</b>, and pick <b>On My iPhone</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Choose <b>Photo Library</b> for a picture, or <b>Choose File</b> → Browse → <b>On My iPhone</b> for a PDF. Don't see your file? Type part of its name in the <b>Search</b> box at the top of the picker. New files often aren't listed first.</li></ol><p class="note">Safari's Download button saves to iCloud Drive by default, which won't open with no signal. Save to Photos or Paste is the easy way.</p>`;
+ const droid=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Download image</b>. (Or tap <b>Copy image</b>, come back and tap <b>Paste a copied map</b>. That's the quickest.)<br><b>If it's a PDF:</b> tap it. If it opens in a viewer, tap the <b>⋮</b> menu or the download arrow ↓ and choose <b>Download</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Pick <b>Files</b> (sometimes called <b>Browse</b> or <b>Documents</b>), then open <b>Downloads</b>. Pictures may also be under <b>Photos</b> or <b>Gallery</b>. Don't see your file? Tap the <b>🔍</b> search icon and type part of its name.</li></ol><p class="note">Downloads stay on the phone, so they open with no signal.</p>`;
+ const pick=IOS?"ios":"droid";
+ return`<div class="osswitch" role="tablist"><button type="button" data-os="ios" aria-pressed="${pick==="ios"}">iPhone</button><button type="button" data-os="droid" aria-pressed="${pick==="droid"}">Android</button></div><div data-osp="ios"${pick==="ios"?"":" hidden"}>${ios}</div><div data-osp="droid"${pick==="droid"?"":" hidden"}>${droid}</div><p class="note">Once saved, the map opens here with no signal. Add more than one if the resort has several (front side, back bowls).</p>`}
+/* Add-to-home-screen help, both phones */
+function installHow(){const pick=IOS?"ios":"droid";
+ return`<div class="osswitch"><button type="button" data-os="ios" aria-pressed="${pick==="ios"}">iPhone</button><button type="button" data-os="droid" aria-pressed="${pick==="droid"}">Android</button></div>
+ <div data-osp="ios"${pick==="ios"?"":" hidden"}><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div>
+ <div data-osp="droid"${pick==="droid"?"":" hidden"}><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b> / <b>Add</b>.</li></ol><p class="note">Samsung Internet: tap ☰ → <b>Add page to</b> → <b>Home screen</b>.</p></div>
+ <p class="note">It then opens like a regular app, full screen, and works offline once you've opened a resort.</p>`}
+document.addEventListener("click",e=>{if(e.target.id==="installlink"){e.preventDefault();const x=$("#installbox");x.hidden=!x.hidden;if(!x.hidden){x.innerHTML="<b>Add Inside Track to your home screen</b>"+installHow();x.scrollIntoView({block:"nearest"})}return}const b=e.target.closest("[data-os]");if(!b)return;const box=b.closest(".osswitch").parentNode;
+ box.querySelectorAll("[data-os]").forEach(x=>x.setAttribute("aria-pressed",x===b));box.querySelectorAll("[data-osp]").forEach(x=>x.hidden=x.dataset.osp!==b.dataset.os)});
 function fixUrl(r){return`https://github.com/countfantismo/inside-track/issues/new?title=${encodeURIComponent("Correction: "+r.name)}&body=${encodeURIComponent(`Resort: ${r.name}\nSection (powder day, lunch, map, snow...):\nWhat's wrong:\nWhat it should say:\nHow you know (local, worked there, resort site...):\n`)}`}
 function host(u){return new URL(u).hostname.replace(/^www\./,"")}
 async function loadTrail(){

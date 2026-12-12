@@ -21,7 +21,7 @@ GPS, the live map and the forecast need the app served from a real `https://` ad
 
 **Netlify Drop:** drag the folder onto https://app.netlify.com/drop.
 
-Then, on the phone, open the link and add it to the home screen. On iPhone: Share → Add to Home Screen. On Android: menu → Install app. It then opens full-screen like an app.
+Then, on the phone, open the link and add it to the home screen. On iPhone: Share → Add to Home Screen. On Android (Chrome): ⋮ menu → Add to Home screen or Install app; on Samsung Internet: ☰ → Add page to → Home screen. The app also has these steps under **Add this app to your phone** at the bottom of every resort page. It then opens full-screen like an app.
 
 Link straight to a resort with a hash, e.g. `…/#snowbird`, `…/#bigsky`.
 
@@ -54,8 +54,8 @@ Safari's Download button saves to iCloud Drive by default, which won't open with
 
 **Android**
 1. Tap **Open the official trail map** and find the map.
-2. Press and hold the picture and tap **Download image**, or tap the PDF to download it.
-3. Back in the app, tap **Save a map to this phone** and pick it from **Downloads** (or Photos).
+2. Press and hold the picture and tap **Download image** (or **Copy image**, then **Paste a copied map** in the app). For a PDF, tap it; if it opens in a viewer, use the ⋮ menu or the ↓ arrow to **Download**.
+3. Back in the app, tap **Save a map to this phone**, choose **Files** (or Browse / Documents) → **Downloads**, or **Photos / Gallery** for pictures. If the file is not listed, tap the 🔍 search icon and type part of its name.
 
 The map is then stored inside the app and opens with no signal. The **How?** button on the Trail map tab shows these steps any time.
 
