@@ -48,7 +48,7 @@ Set `draft:true` until someone who skis there has checked it.
 **iPhone**
 1. On the Trail map tab, tap **Open the official trail map** and find the map on the resort's site.
 2. If it's a picture, press and hold on it and tap **Save to Photos**. If it's a PDF, tap Share → **Save to Files** → **On My iPhone**.
-3. Back in the app, tap **Save a map to this phone**, then **Photo Library** (picture) or **Choose File** → Browse → **On My iPhone** (PDF).
+3. Back in the app, tap **Save a map to this phone**, then **Photo Library** (picture) or **Choose File** → Browse → **On My iPhone** (PDF). If the file is not listed, type part of its name in the picker's Search box.
 
 Safari's Download button saves to iCloud Drive by default, which won't open without a signal; Save to Photos is the easy way.
 
