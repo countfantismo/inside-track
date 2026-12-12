@@ -626,11 +626,14 @@ async function pdfToImage(file){
 $("#tm-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=cur;
  $("#tm-empty").hidden=false;$("#tm-empty").innerHTML=`<div><b>Saving ${esc(f.name)}…</b></div>`;
  try{
-  const isPdf=/pdf/.test(f.type)||/\.pdf$/i.test(f.name),isImg=/^image\//.test(f.type)||/\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(f.name);
-  if(!isPdf&&!isImg){$("#tm-empty").innerHTML=`<div><b>${esc(f.name)} isn't a map picture or PDF.</b><p>Pick a JPEG, PNG or PDF of the trail map.</p></div>`;setTimeout(()=>loadTrail(),4000);return}
+  /* Look at the file's first bytes: downloads often have no .pdf/.jpg on the end and no type from the phone */
+  const head=new Uint8Array(await f.slice(0,16).arrayBuffer()),txt=String.fromCharCode(...head),hx=[...head].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const isPdf=txt.includes("%PDF")||/pdf/.test(f.type)||/\.pdf$/i.test(f.name);
+  const isImg=!isPdf&&(hx.startsWith("ffd8ff")||hx.startsWith("89504e47")||txt.startsWith("GIF8")||(txt.startsWith("RIFF")&&txt.slice(8,12)==="WEBP")||txt.slice(4,8)==="ftyp"||/^image\//.test(f.type)||/\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(f.name));
+  if(!isPdf&&!isImg){/* unknown: try it as a picture before giving up */try{await size(f);}catch(_){$("#tm-empty").innerHTML=`<div><b>${esc(f.name)} isn't a map picture or PDF.</b><p>Pick a JPEG, PNG or PDF of the trail map.</p></div>`;setTimeout(()=>loadTrail(),4000);return}}
   if(isPdf)$("#tm-empty").innerHTML=`<div><b>Reading ${esc(f.name)}…</b><p>Big trail map PDFs can take a few seconds.</p></div>`;
   const blobs=isPdf?await pdfToImage(f):[f];
-  const base=f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ").slice(0,22).trim()||"Trail map";let last;
+  let base=f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ").slice(0,22).trim();if(!base||/^[0-9a-f]{12,}/i.test(base.replace(/\W/g,"")))base="Trail map";let last;
   for(let i=0;i<blobs.length;i++){const [w,h]=await size(blobs[i]);last=await DB.add({r:r.id,name:blobs.length>1?`Page ${i+1}`:base,blob:blobs[i],w,h,t:Date.now()})}
   tmSel=last;loadTrail();
  }catch(err){const pdf=/pdf/.test(f.type)||/\.pdf$/i.test(f.name);$("#tm-empty").innerHTML=`<div><b>That ${pdf?"PDF":"file"} couldn't be saved.</b><p>${pdf?(navigator.onLine===false?"Reading a PDF needs a signal the first time, to load the PDF reader. Try again with a signal, or ":"Try again, or ")+"open the PDF, take a screenshot of the map and save that instead.":"Try a JPEG or PNG of the map. A screenshot of the resort's map works too."}</p></div>`}
