@@ -281,6 +281,9 @@ PX.forEach(r=>r.sep=" — ");R.push(...PX);
 const REGS=["Utah","Colorado & New Mexico","Northern Rockies","California","Pacific Northwest & Alaska","Canada West","Midwest","New England","New York, Mid-Atlantic & South","Quebec & Ontario"];
 const REG0={alta:"Utah",snowbird:"Utah",snowbasin:"Utah",bigsky:"Northern Rockies",aspen:"Colorado & New Mexico",taos:"Colorado & New Mexico",sunvalley:"Northern Rockies",jackson:"Northern Rockies",targhee:"Northern Rockies",sugarbowl:"California",sugarloaf:"New England",sundayriver:"New England",whiteface:"New York, Mid-Atlantic & South",bromont:"Quebec & Ontario",lemassif:"Quebec & Ontario"};
 R.forEach(r=>{r.reg=REG0[r.id]||(REGS.includes(r.reg)?r.reg:"Canada West")});
+/* One colour per region, so the colour means something: Utah red rock, Colorado bluebird, Rockies forest, California gold, PNW ocean, Canada maple red, Midwest field green, New England granite, Mid-Atlantic & South pink, Quebec & Ontario fleur-de-lis blue */
+const REGC={"Utah":"#b8430f","Colorado & New Mexico":"#1f5fbf","Northern Rockies":"#2e6b3a","California":"#9a5b06","Pacific Northwest & Alaska":"#0f6e78","Canada West":"#c8102e","Midwest":"#4d7c0f","New England":"#64748b","New York, Mid-Atlantic & South":"#be185d","Quebec & Ontario":"#5b4fd6"};
+R.forEach(r=>{r.acc=REGC[r.reg]||r.acc});
 const siteOf=r=>r.site||`https://duckduckgo.com/?q=${encodeURIComponent(r.name+" official site")}`;
 
 const $=s=>document.querySelector(s);
@@ -508,7 +511,7 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="28";
+const APPV="29";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
