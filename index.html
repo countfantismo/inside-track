@@ -161,7 +161,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  <section id="v-trail" hidden>
   <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
   <div class="chips" id="tm-list"></div>
-  <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><span class="note" id="tm-gpsmsg"></span></div>
+  <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><button class="btn alt" id="tm-sim" type="button">Test from home</button><span class="note" id="tm-gpsmsg"></span></div>
   <div class="calbox" id="tm-calbox" hidden></div>
   <div class="mapwrap"><div id="tmap"></div><button class="fsbtn" id="tm-fs" type="button" hidden>⤢ Full screen</button><div class="overlay" id="tm-empty"></div></div>
   <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. To see your blue dot, line the map up once with two or more points; painted maps aren't drawn to scale, so the dot is approximate between points. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
@@ -513,14 +513,31 @@ function drawCal(){tmPins.forEach(p=>p.remove());tmPins=[];if(!tmap||!tmCur)retu
 function placeMe(ll){tmPos=ll;if(!tmap||!tmCur)return;const f=fitMap(tmCur.pts);tmMe&&tmMe.remove();tmMe=null;if(!f){tmGpsMsg();return}
  const[x,y]=f(ll);tmMe=L.marker([y,x],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000}).addTo(tmap);
  const off=x<0||y<0||x>tmCur.w||y>tmCur.h;tmGpsMsg(off?"You're off the edge of this map.":`You're the blue dot. Lined up with ${tmCur.pts.length} points.`)}
-function gpsOff(){if(tmWatch!=null)navigator.geolocation.clearWatch(tmWatch);tmWatch=null;tmMe&&tmMe.remove();tmMe=null;$("#tm-gps").textContent="Show me on this map"}
+/* Test from home: ski the dot down a real run or lift (from OpenStreetMap) without GPS */
+let tmSimT=null,tmRuns=[];
+function simStop(){if(tmSimT){clearInterval(tmSimT);tmSimT=null}}
+async function openSim(){calOff();gpsOff();simStop();const box=$("#tm-calbox");box.hidden=false;
+ if(!tmCur||(tmCur.pts||[]).length<2){box.innerHTML=`<p><b>Line up the map first.</b> Tap <b>Line up the map</b> and match two or more lift tops or bottoms. You can do that from home.</p>`;return}
+ box.innerHTML=`<p><b>Test from home.</b> Pick a run or lift and the blue dot will travel along its real path. If the dot follows the same run on the painted map, your lineup is good. Where it drifts, add a point there.</p><select id="tm-simsel"><option>Loading runs and lifts…</option></select><div class="here"><button class="btn" id="tm-simgo" type="button">Ski it</button><button class="btn alt" id="tm-simx" type="button">Close</button></div>`;
+ $("#tm-simx").onclick=()=>{simStop();box.hidden=true;tmMe&&tmMe.remove();tmMe=null;tmGpsMsg()};
+ const r=cur;let d=[];try{d=await fetchOSM(r)}catch(e){}if(cur!==r||!$("#tm-simsel"))return;
+ tmRuns=d.filter(e=>e.g.length>1&&e.t.name&&(e.t["piste:type"]||(e.t.aerialway&&!/station|pylon/.test(e.t.aerialway)))).map(e=>[(e.t.aerialway?"Lift: ":"")+e.t.name,e.g]).sort((a,b)=>a[0].localeCompare(b[0]));
+ const seen=new Set();tmRuns=tmRuns.filter(x=>!seen.has(x[0])&&seen.add(x[0]));
+ $("#tm-simsel").innerHTML=tmRuns.length?tmRuns.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join(""):`<option>The run list needs a signal. Open the Live map once, then try again.</option>`;
+ $("#tm-simgo").onclick=()=>{const x=tmRuns[+$("#tm-simsel").value];if(!x)return;simStop();
+  const g=x[1],seg=[];let tot=0;for(let i=1;i<g.length;i++){const m=hav(g[i-1],g[i]);seg.push(m);tot+=m}
+  let t=0;const N=80;tmSimT=setInterval(()=>{const want=tot*t/N;let acc=0,i=0;while(i<seg.length-1&&acc+seg[i]<want){acc+=seg[i];i++}
+   const f=seg[i]?(want-acc)/seg[i]:0,a=g[i],b=g[i+1]||a;placeMe([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);
+   if(t===0&&tmMe)tmap.panTo(tmMe.getLatLng());if(++t>N){simStop();tmGpsMsg(`Finished ${x[0]}. Did the dot follow it on the map?`)}},100)}}
+$("#tm-sim").onclick=openSim;
+function gpsOff(){simStop();if(tmWatch!=null)navigator.geolocation.clearWatch(tmWatch);tmWatch=null;tmMe&&tmMe.remove();tmMe=null;$("#tm-gps").textContent="Show me on this map"}
 $("#tm-gps").onclick=()=>{if(tmWatch!=null){gpsOff();tmGpsMsg();return}
  if(!tmCur||(tmCur.pts||[]).length<2){openCal();return}
  if(!navigator.geolocation){tmGpsMsg("GPS isn't available here.");return}
  $("#tm-gps").textContent="Hide my dot";tmGpsMsg("Finding you…");
  tmWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];placeMe(ll);if(tmMe&&!tmap.getBounds().contains(tmMe.getLatLng()))tmap.panTo(tmMe.getLatLng())},
   e=>{if(e.code===1){gpsOff();tmGpsMsg("Location permission was declined.")}else tmGpsMsg("Weak GPS signal, still trying…")},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})};
-async function openCal(){tmCal=true;drawCal();$("#tm-cal").textContent="Done";const box=$("#tm-calbox");box.hidden=false;
+async function openCal(){simStop();tmCal=true;drawCal();$("#tm-cal").textContent="Done";const box=$("#tm-calbox");box.hidden=false;
  box.innerHTML=`<p><b>Line up the map.</b> Match spots on the picture to real places. Two points work; four or more spread across the mountain work best.</p><p>1. Pick a place you can find on the trail map:</p><select id="tm-ref"><option value="gps">Where I'm standing right now</option><option disabled>Loading lift tops and bottoms…</option></select><p>2. Tap that exact spot on the trail map.</p><p class="note" id="tm-calmsg">${(tmCur.pts||[]).length} points so far. Tap a numbered pin to remove it.</p>`;
  const r=cur;let d=[];try{d=await fetchOSM(r)}catch(e){}if(cur!==r||!tmCal)return;
  tmLifts=[];for(const e of d)if(e.t.aerialway&&!/station|pylon/.test(e.t.aerialway)&&e.t.name&&e.g.length>1){tmLifts.push([e.t.name+": bottom",e.g[0]],[e.t.name+": top",e.g[e.g.length-1]])}
