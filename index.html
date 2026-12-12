@@ -46,6 +46,7 @@ h1{font:900 clamp(38px,9vw,64px)/1 Archivo,Inter,sans-serif;font-stretch:78%;mar
 nav.tabs{position:sticky;top:0;z-index:1000;background:var(--bg);border-bottom:1px solid var(--line)}
 nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
 nav.tabs button{background:none;border:0;color:var(--mute);min-height:48px;padding:0 14px;font-weight:700;border-bottom:3px solid transparent;flex:none;cursor:pointer}
+@media(max-width:430px){nav.tabs .wrap{gap:0}nav.tabs button{flex:1 1 auto;padding:0 6px;font-size:15px}}@media(max-width:350px){nav.tabs button{padding:0 4px;font-size:13.5px}}
 nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
@@ -267,7 +268,10 @@ const siteOf=r=>r.site||`https://www.google.com/search?q=${encodeURIComponent(r.
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const store={get(k,d){try{const v=localStorage.getItem("it:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("it:"+k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem("it:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){const j=JSON.stringify(v);for(let n=0;n<40;n++){try{localStorage.setItem("it:"+k,j);return true}catch(e){
+  /* storage full: drop the oldest cached resort map data (never the one being saved) and retry */
+  let old=null,ot=1e20;for(let i=0;i<localStorage.length;i++){const x=localStorage.key(i);if(!x.startsWith("it:osm:")||x==="it:"+k)continue;let t=0;try{t=JSON.parse(localStorage.getItem(x)).t||0}catch(_){}if(t<ot){ot=t;old=x}}
+  if(!old)return false;localStorage.removeItem(old)}}return false}};
 
 let cur=null,view="guide",map=null,groups={},osm=null,meLayer=null,trackLine=null;
 const catOn=store.get("cats",Object.fromEntries(CATS.map(c=>[c[0],true])));
@@ -338,22 +342,28 @@ const offline=`<div><b>The live map needs the hosted app.</b><p>This preview can
 function diff(t){const d=(t["piste:difficulty"]||"").toLowerCase();if(/novice|easy/.test(d))return"green";if(/intermediate/.test(d))return"blue";if(/advanced/.test(d))return"black";if(/expert|freeride|extreme/.test(d))return"dbl";return"blue"}
 const COL={green:"#2e9e44",blue:"#1f6fd1",black:"#111",dbl:"#111"};
 
-async function fetchOSM(r){
- let cached=store.get("osm:"+r.id,null);if(cached&&!(cached.d&&cached.d.length))cached=null;if(cached&&Date.now()-cached.t<7*864e5)return cached.d;
+async function fetchOSM(r,fresh){
+ let cached=store.get("osm:"+r.id,null);if(cached&&!(cached.d&&cached.d.length))cached=null;
+ if(cached&&!fresh){if(Date.now()-cached.t>7*864e5)fetchOSM(r,true).catch(()=>{});return cached.d}
  const b=r.bb.join(",");
  const q=`[out:json][timeout:25];(way["piste:type"~"downhill|snow_park"](${b});way["aerialway"](${b});node["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b});way["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b}););out geom;`;
- /* The free OpenStreetMap servers are often busy: try each one in turn */
+ /* The free OpenStreetMap servers are often busy. Ask the first one; if it hasn't answered in 6 seconds,
+    ask the next one too, and so on. The first good answer wins and the rest are cancelled. */
  const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
- let j=null,why="";
- for(const u of SERVERS){
-  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),30000);
+ const ctls=[];let why="";
+ const ask=async u=>{const ctl=new AbortController();ctls.push(ctl);const to=setTimeout(()=>ctl.abort(),35000);
   try{const res=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
-   if(!res.ok){why=res.status===429||res.status===504?"the map data servers are busy":"a map data server answered "+res.status;continue}
-   j=await res.json();if(j&&Array.isArray(j.elements)&&j.elements.length)break;why=j&&Array.isArray(j.elements)?"the map data server sent back no runs (it may be busy)":"a map data server sent an unreadable answer";j=null}
-  catch(e){why=e.name==="AbortError"?"the map data servers took too long to answer":(navigator.onLine===false?"there's no internet connection":"the map data servers couldn't be reached")}
-  finally{clearTimeout(to)}
- }
- if(!j){if(cached)return cached.d;throw new Error(why)}
+   if(!res.ok)throw new Error(res.status===429||res.status===504?"the map data servers are busy":"a map data server answered "+res.status);
+   const j=await res.json();if(j&&Array.isArray(j.elements)&&j.elements.length)return j;
+   throw new Error(j&&Array.isArray(j.elements)?"the map data server sent back no runs (it may be busy)":"a map data server sent an unreadable answer")}
+  catch(e){why=e.name==="AbortError"?"the map data servers took too long to answer":(e instanceof TypeError?(navigator.onLine===false?"there's no internet connection":"the map data servers couldn't be reached"):e.message);throw e}
+  finally{clearTimeout(to)}};
+ const j=await new Promise(ok=>{let left=SERVERS.length,done=false,i=0;
+  const next=()=>{if(done||i>=SERVERS.length)return;const u=SERVERS[i++];const tm=setTimeout(next,6000);
+   ask(u).then(j=>{if(!done){done=true;ok(j)}}).catch(()=>{clearTimeout(tm);if(--left===0&&!done){done=true;ok(null)}else next()})};
+  next()});
+ ctls.forEach(c=>c.abort());
+ if(!j){if(cached)return cached.d;throw new Error(why||"the map data servers couldn't be reached")}
  const d=j.elements.map(e=>({k:e.type,t:e.tags||{},g:e.geometry?e.geometry.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)]):[[e.lat,e.lon]]}));
  store.set("osm:"+r.id,{t:Date.now(),d});return d;
 }
@@ -433,6 +443,7 @@ async function loadMap(){
  }
  if(cur!==r)return;
  if(!osm||osm.id!==r.id){
+  document.querySelectorAll(".maplibregl-popup").forEach(p=>p.remove());if(map)map.closePopup();
   setView(r);
   msg(`<div><b>Loading ${esc(r.name)} runs and lifts…</b></div>`);
   $("#mapstat").textContent="";
