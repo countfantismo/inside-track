@@ -31,7 +31,7 @@ header{background:var(--top);color:#fff;padding-top:calc(env(safe-area-inset-top
 .themebtn{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:#1d252d;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .nomap #tmap{display:none}.nomap .overlay{position:static;min-height:300px}
 .osswitch{display:flex;width:max-content;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0 2px}.osswitch button{min-height:36px;padding:0 16px;border:0;background:transparent;color:var(--ink);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.osswitch button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.howto{text-align:left;max-width:46ch}.howto ol{padding-left:22px;margin:10px 0}.howto li{margin:6px 0}
+.howto{text-align:left;max-width:46ch;position:relative;padding-right:48px}.xclose{position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:20px;line-height:1;cursor:pointer}.xclose:hover{background:var(--line);color:var(--ink)}.howto ol{padding-left:22px;margin:10px 0}.howto li{margin:6px 0}
 .safety{border-left:4px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14.5px;margin:10px 0 0}
 .brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
 select,button,input{font:inherit;font-size:16px}
@@ -511,7 +511,7 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="29";
+const APPV="30";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
@@ -526,7 +526,7 @@ function installHow(){const pick=IOS?"ios":"droid";
  <div data-osp="ios"${pick==="ios"?"":" hidden"}><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div>
  <div data-osp="droid"${pick==="droid"?"":" hidden"}><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b> / <b>Add</b>.</li></ol><p class="note">Samsung Internet: tap ☰ → <b>Add page to</b> → <b>Home screen</b>.</p></div>
  <p class="note">It then opens like a regular app, full screen, and works offline once you've opened a resort.</p>`}
-document.addEventListener("click",e=>{if(e.target.id==="installlink"){e.preventDefault();const x=$("#installbox");x.hidden=!x.hidden;if(!x.hidden){x.innerHTML="<b>Add Inside Track to your home screen</b>"+installHow();x.scrollIntoView({block:"nearest"})}return}const b=e.target.closest("[data-os]");if(!b)return;const box=b.closest(".osswitch").parentNode;
+document.addEventListener("click",e=>{const xc=e.target.closest(".xclose");if(xc){xc.closest(".howto").hidden=true;return}if(e.target.id==="installlink"){e.preventDefault();const x=$("#installbox");x.hidden=!x.hidden;if(!x.hidden){x.innerHTML="<button type=\"button\" class=\"xclose\" aria-label=\"Close\">✕</button><b>Add Inside Track to your home screen</b>"+installHow();x.scrollIntoView({block:"nearest"})}return}const b=e.target.closest("[data-os]");if(!b)return;const box=b.closest(".osswitch").parentNode;
  box.querySelectorAll("[data-os]").forEach(x=>x.setAttribute("aria-pressed",x===b));box.querySelectorAll("[data-osp]").forEach(x=>x.hidden=x.dataset.osp!==b.dataset.os)});
 function fixUrl(r){return`https://github.com/countfantismo/inside-track/issues/new?title=${encodeURIComponent("Correction: "+r.name)}&body=${encodeURIComponent(`Resort: ${r.name}\nSection (powder day, lunch, map, snow...):\nWhat's wrong:\nWhat it should say:\nHow you know (local, worked there, resort site...):\n`)}`}
 function host(u){return new URL(u).hostname.replace(/^www\./,"")}
@@ -696,7 +696,7 @@ $("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.ge
 $("#vmode").onclick=()=>{if(!gl)return;glMode=glMode==="mtn"?"top":"mtn";store.set("view",glMode);$("#vmode").textContent=glMode==="mtn"?"Top down":"Mountain view";glCam(cur,glMode,true)};
 /* "My day" shows the map too */
 const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
-$("#tm-how").onclick=()=>{const b=$("#tm-howbox");b.hidden=!b.hidden;if(!b.hidden)b.innerHTML=`<b>Saving the official map to this phone</b>`+saveHow()};
+$("#tm-how").onclick=()=>{const b=$("#tm-howbox");b.hidden=!b.hidden;if(!b.hidden)b.innerHTML=`<button type="button" class="xclose" aria-label="Close">✕</button><b>Saving the official map to this phone</b>`+saveHow()};
 const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v);if(gl||map)sizeMap()};
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
