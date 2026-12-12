@@ -51,11 +51,13 @@ h1{font:900 clamp(38px,9vw,64px)/1 Archivo,Inter,sans-serif;font-stretch:78%;mar
 .stats div:last-child{border:0}
 .stats b{display:block;font:800 clamp(17px,3.6vw,26px)/1.1 Archivo,Inter,sans-serif;font-stretch:85%}
 .stats span{font-size:13px;color:#aab6c0}
-nav.tabs{position:sticky;top:0;z-index:1000;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs{position:sticky;top:0;z-index:1000;background:var(--bg);padding:10px max(16px,4vw,env(safe-area-inset-right,0px)) 10px max(16px,4vw,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);margin-top:6px}
 nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
-nav.tabs button{background:none;border:0;color:var(--mute);min-height:48px;padding:0 14px;font-weight:700;border-bottom:3px solid transparent;flex:none;cursor:pointer}
-@media(max-width:430px){nav.tabs .wrap{gap:0}nav.tabs button{flex:1 1 auto;padding:0 6px;font-size:15px}}@media(max-width:350px){nav.tabs button{padding:0 4px;font-size:13.5px}}
-nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+nav.tabs [role=tablist]{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;scrollbar-width:none}
+nav.tabs button{background:none;border:0;color:var(--ink);opacity:.78;min-height:42px;padding:0 14px;font-weight:700;border-radius:10px;flex:1 0 auto;cursor:pointer;transition:background .15s,color .15s}
+nav.tabs button:hover{opacity:1}
+@media(max-width:430px){nav.tabs .wrap{gap:2px}nav.tabs button{padding:0 6px;font-size:15px}}@media(max-width:350px){nav.tabs .wrap{gap:0}nav.tabs button{padding:0 2px;font-size:13px}}
+nav.tabs button[aria-selected=true]{background:var(--k);color:var(--bg);opacity:1;box-shadow:inset 0 -4px 0 var(--acc),0 1px 3px rgba(0,0,0,.25)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -506,7 +508,7 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="27";
+const APPV="28";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
