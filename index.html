@@ -41,6 +41,8 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6fb
 .sel label{display:grid;gap:2px;font-size:13px;color:#aab6c0}
 .hero{padding-block:18px 0}
 .place{color:#aab6c0;font-size:14px}
+.homerow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.homebtns{display:flex;gap:6px;margin-left:auto}
+.homebtn{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:transparent;color:#fff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.homebtn[aria-pressed=true]{background:#f2c230;border-color:#f2c230;color:#12171c}.homebtn.go{background:#1d252d}
 h1{font:900 clamp(38px,9vw,64px)/1 Archivo,Inter,sans-serif;font-stretch:78%;margin:4px 0 8px;letter-spacing:-.01em;text-transform:uppercase}
 .blurb{max-width:62ch;color:#d5dde3;margin:0 0 14px;font-size:16px}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:4px solid var(--acc)}
@@ -139,7 +141,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
    </div>
   </div>
   <div class="hero">
-   <div class="place" id="place"></div>
+   <div class="homerow"><div class="place" id="place"></div><span class="homebtns"><button class="homebtn" id="homeset" type="button"></button><button class="homebtn go" id="homego" type="button" hidden></button></span></div>
    <h1 id="name">Inside Track</h1>
    <p class="blurb" id="blurb"></p>
    <div class="stats" id="stats"></div>
@@ -300,16 +302,17 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",themeLabe
 $("#pass").innerHTML=PASSES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("");
 function fillResorts(){
  const p=$("#pass").value;const list=R.filter(r=>p==="all"||r.passes.includes(p));
- $("#resort").innerHTML=list.length?REGS.map(g=>{const l=list.filter(r=>r.reg===g);return l.length?`<optgroup label="${g}">${l.sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</optgroup>`:""}).join(""):`<option value="">No guides yet</option>`;
+ const hm=R.find(r=>r.id===store.get("home",null));
+ $("#resort").innerHTML=(hm?`<optgroup label="★ Home mountain"><option value="${hm.id}">★ ${esc(hm.name)}</option></optgroup>`:"")+(list.length?REGS.map(g=>{const l=list.filter(r=>r.reg===g);return l.length?`<optgroup label="${g}">${l.sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</optgroup>`:""}).join(""):`<option value="">No guides yet</option>`);
  return list;
 }
 function pick(id){
  const r=R.find(x=>x.id===id)||R[0];cur=r;store.set("resort",r.id);
  if(location.hash.slice(1)!==r.id)history.replaceState(null,"","#"+r.id);
- if(![...$("#resort").options].some(o=>o.value===r.id)){$("#pass").value="all";fillResorts()}
+ {const pv=$("#pass").value;if(pv!=="all"&&!r.passes.includes(pv)){$("#pass").value="all";store.set("pass","all");fillResorts()}}
  $("#resort").value=r.id;
  document.documentElement.style.setProperty("--acc",r.acc);
- document.title=r.name+" · Inside Track";
+ document.title=r.name+" · Inside Track";homeUI();
  $("#place").textContent=r.place+" · "+r.passes.map(p=>PN[p]).join(" · ");
  $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
  $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
@@ -728,9 +731,17 @@ const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
 const _show=show;show=function(v){if(v!=="trail"&&typeof gpsOff==="function"&&tmWatch!=null){gpsOff();tmGpsMsg()}if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v);if(gl||map)sizeMap()};
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
+/* Home mountain: the app opens to it, it sits at the top of the resort list, and one tap brings you back */
+function homeUI(){const h=store.get("home",null),hm=R.find(r=>r.id===h),on=!!cur&&h===cur.id;
+ $("#homeset").textContent=on?"★ Home mountain":"☆ Make this my home mountain";$("#homeset").setAttribute("aria-pressed",on);
+ $("#homego").hidden=!hm||on;if(hm)$("#homego").textContent="⌂ "+hm.name.replace(/ (Ski Area|Mountain Resort|Resort|Ski Resort)$/,"")}
+$("#homeset").onclick=()=>{const on=store.get("home",null)===cur.id;if(on){store.set("home",null);localStorage.removeItem("it:home")}else store.set("home",cur.id);const v=cur.id;fillResorts();$("#resort").value=v;homeUI()};
+$("#homego").onclick=()=>{const h=store.get("home",null);if(h)pick(h)};
 /* Boot */
 $("#pass").value=store.get("pass","all");if(!fillResorts().length){$("#pass").value="all";fillResorts()}
-pick(location.hash.slice(1)||store.get("resort","alta"));
+{const h=location.hash.slice(1),home=store.get("home",null),last=store.get("resort","alta");
+ /* A shared link (#resort) wins; otherwise open to your home mountain, then the last one you looked at */
+ pick(h&&h!==last&&R.some(r=>r.id===h)?h:(home&&R.some(r=>r.id===home)?home:(h||last)))}
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(g=>g.update()).catch(()=>{});
  /* When a new version takes over, reload once so it shows right away */
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
