@@ -175,7 +175,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  </section>
 
  <section id="v-trail" hidden>
-  <div class="here"><a class="btn" id="tm-open" href="https://www.google.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
+  <div class="here"><a class="btn" id="tm-open" href="https://duckduckgo.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" accept="image/*,application/pdf" hidden></div>
   <div class="chips" id="tm-list"></div>
   <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><button class="btn alt" id="tm-sim" type="button">Test from home</button><span class="note" id="tm-gpsmsg"></span></div>
   <div class="calbox howto" id="tm-howbox" hidden></div>
@@ -280,7 +280,7 @@ PX.forEach(r=>r.sep=" — ");R.push(...PX);
 const REGS=["Utah","Colorado & New Mexico","Northern Rockies","California","Pacific Northwest & Alaska","Canada West","Midwest","New England","New York, Mid-Atlantic & South","Quebec & Ontario"];
 const REG0={alta:"Utah",snowbird:"Utah",snowbasin:"Utah",bigsky:"Northern Rockies",aspen:"Colorado & New Mexico",taos:"Colorado & New Mexico",sunvalley:"Northern Rockies",jackson:"Northern Rockies",targhee:"Northern Rockies",sugarbowl:"California",sugarloaf:"New England",sundayriver:"New England",whiteface:"New York, Mid-Atlantic & South",bromont:"Quebec & Ontario",lemassif:"Quebec & Ontario"};
 R.forEach(r=>{r.reg=REG0[r.id]||(REGS.includes(r.reg)?r.reg:"Canada West")});
-const siteOf=r=>r.site||`https://www.google.com/search?q=${encodeURIComponent(r.name+" official site")}`;
+const siteOf=r=>r.site||`https://duckduckgo.com/?q=${encodeURIComponent(r.name+" official site")}`;
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -518,7 +518,7 @@ function saveHow(){
 function fixUrl(r){return`https://github.com/countfantismo/inside-track/issues/new?title=${encodeURIComponent("Correction: "+r.name)}&body=${encodeURIComponent(`Resort: ${r.name}\nSection (powder day, lunch, map, snow...):\nWhat's wrong:\nWhat it should say:\nHow you know (local, worked there, resort site...):\n`)}`}
 function host(u){return new URL(u).hostname.replace(/^www\./,"")}
 async function loadTrail(){
- const r=cur;$("#tm-open").href=`https://www.google.com/search?q=${encodeURIComponent(r.site?"site:"+host(r.site)+" trail map":r.name+" official trail map")}`;
+ const r=cur;$("#tm-open").href=`https://duckduckgo.com/?q=${encodeURIComponent(r.site?"site:"+host(r.site)+" trail map":r.name+" official trail map")}`;
  $("#tm-open").textContent=`Open the official ${r.name} trail map`;$("#tm-copy").textContent="Copy link";
  let maps=[];try{maps=(await DB.all()).filter(m=>m.r===r.id)}catch(e){}
  if(cur!==r)return;
@@ -653,7 +653,7 @@ function snowLinks(r){const[la,lo]=r.c,ca=isCA(r);return`<h2 class="snowh">More 
  ${ca?`<a href="https://weather.gc.ca/en/index.html">Environment Canada forecast and radar</a>`:`<a href="https://forecast.weather.gov/MapClick.php?lat=${la}&lon=${lo}">National Weather Service forecast for the mountain</a>`}
  <a href="https://opensnow.com">OpenSnow (Daily Snow)</a>
  <a href="${siteOf(r)}">${esc(r.name)} snow report</a>
- <a href="https://www.google.com/search?q=${encodeURIComponent(r.name+" webcams")}">Webcams</a>
+ <a href="https://duckduckgo.com/?q=${encodeURIComponent(r.name+" webcams")}">Webcams</a>
  <a href="${ca?"https://avalanche.ca/map":"https://avalanche.org/"}">Avalanche forecast (${ca?"Avalanche Canada":"avalanche.org"})</a></div>`}
 async function getWx(r,ev){const m2=f=>(f*.3048).toFixed(0);
  const base=`https://api.open-meteo.com/v1/forecast?latitude=${r.c[0]},${r.c[0]}&longitude=${r.c[1]},${r.c[1]}${ev?`&elevation=${m2(ev[0])},${m2(ev[1])}`:""}&hourly=temperature_2m,precipitation,freezing_level_height,wind_gusts_10m,weather_code&timezone=auto&past_days=3&forecast_days=7`;
