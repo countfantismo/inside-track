@@ -125,7 +125,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
 #map.far .lbl:not(.svc){font-size:0;padding:0;width:14px;height:14px;border-radius:50%;border:2px solid #fff}#map.far .lbl.h{background:#e0c341}
 .lbl.h{background:#fff7c2;color:#222;border:1px dashed #222;font-weight:600}
 .lbl.svc{background:#fff;color:#12171c;border:1px solid #12171c;border-radius:50%;width:22px;height:22px;padding:0;display:grid;place-items:center;font-size:12px}
-.calbox{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:15px}.calbox p{margin:4px 0}.calbox select{width:100%;min-height:44px;font:inherit;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}.calpin{width:24px;height:24px;border-radius:50%;background:#c62828;color:#fff;font:700 13px/24px Inter,system-ui,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.calbox{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:15px}.calbox p{margin:4px 0}.calbox select{width:100%;min-height:44px;font:inherit;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
 .me{width:18px;height:18px;border-radius:50%;background:#1f6fd1;border:3px solid #fff;box-shadow:0 0 0 6px #1f6fd155}
 @media(max-width:600px){.bar{padding-bottom:4px}.sel label{font-size:13px}h1{margin:2px 0 6px}.blurb{font-size:15px;line-height:1.45}.hero{padding-top:8px}.day{font-size:12px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stats div:nth-child(3){border:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
@@ -178,11 +178,9 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  <section id="v-trail" hidden>
   <div class="here"><a class="btn" id="tm-open" href="https://duckduckgo.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-paste" type="button">Paste a copied map</button><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" hidden></div>
   <div class="chips" id="tm-list"></div>
-  <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><button class="btn alt" id="tm-sim" type="button">Test from home</button><span class="note" id="tm-gpsmsg"></span></div>
   <div class="calbox howto" id="tm-howbox" hidden></div>
-  <div class="calbox" id="tm-calbox" hidden></div>
   <div class="mapwrap"><div id="tmap"></div><button class="fsbtn" id="tm-fs" type="button" hidden>⤢ Full screen</button><div class="overlay" id="tm-empty"></div></div>
-  <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. To see your blue dot, line the map up once with two or more points; painted maps aren't drawn to scale, so the dot is approximate between points. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
+  <p class="note" id="tm-note">Maps you save stay on this phone only, so they open with no signal on the lift. Pinch or scroll to zoom. Trail maps belong to the resorts; this app links to them and doesn't share copies.</p>
  </section>
 
  <section id="v-snow" hidden>
@@ -508,7 +506,7 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="26";
+const APPV="27";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
@@ -535,76 +533,14 @@ async function loadTrail(){
  if(!maps.some(m=>m.id===tmSel))tmSel=maps.length?maps[maps.length-1].id:null;
  $("#tm-list").innerHTML=maps.map(m=>`<button class="chip" data-id="${m.id}" aria-pressed="${m.id===tmSel}">${esc(m.name)}<span class="x" data-del="${m.id}" aria-label="Remove ${esc(m.name)}">×</span></button>`).join("");
  const m=maps.find(x=>x.id===tmSel);
- $("#tm-empty").hidden=!!m;$("#tmap").parentNode.classList.toggle("nomap",!m);$("#tm-fs").hidden=!m;$("#tm-gpsrow").hidden=!m;tmCur=m||null;if(!m){calOff();gpsOff()}
+ $("#tm-empty").hidden=!!m;$("#tmap").parentNode.classList.toggle("nomap",!m);$("#tm-fs").hidden=!m;
  if(!m){$("#tm-empty").innerHTML=`<div class="howto"><b>No ${esc(r.name)} trail map on this phone yet.</b>${saveHow()}</div>`;if(tmLayer){tmLayer.remove();tmLayer=null}return}
  if(!window.L)return;
- if(!tmap){tmap=L.map("tmap",{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:.25,attributionControl:false});tmap.on("click",tmClick)}
+ if(!tmap){tmap=L.map("tmap",{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:.25,attributionControl:false})}
  if(tmUrl)URL.revokeObjectURL(tmUrl);tmUrl=URL.createObjectURL(m.blob);
  const b=[[0,0],[m.h,m.w]];tmLayer&&tmLayer.remove();tmLayer=L.imageOverlay(tmUrl,b).addTo(tmap);
- calOff();drawCal();tmGpsMsg();if(tmPos)placeMe(tmPos);
  setTimeout(()=>{tmap.invalidateSize();tmap.setMaxBounds([[-m.h*.25,-m.w*.25],[m.h*1.25,m.w*1.25]]);tmap.fitBounds(b)},30);
 }
-/* GPS dot on the official trail map. Painted maps aren't to scale, so the map is lined up from
-   matching points: a spot on the picture + its real position (a lift end from OpenStreetMap, or where you stand).
-   2 points: scale + rotate. 3+: best-fit affine. 4+: each point pulls the map toward it (inverse-distance correction). */
-let tmCur=null,tmCal=false,tmRef=null,tmPins=[],tmMe=null,tmWatch=null,tmPos=null,tmLifts=[];
-function toM(o,p){const k=Math.PI/180*6371e3;return[(p[1]-o[1])*k*Math.cos(o[0]*Math.PI/180),(p[0]-o[0])*k]}
-function solve(A,b){const n=A.length;A=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let m=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[m][i]))m=j;[A[i],A[m]]=[A[m],A[i]];if(Math.abs(A[i][i])<1e-12)return null;for(let j=0;j<n;j++)if(j!==i){const f=A[j][i]/A[i][i];for(let k=i;k<=n;k++)A[j][k]-=f*A[i][k]}}return A.map((r,i)=>r[n]/r[i])}
-function fitMap(pts){if(!pts||pts.length<2)return null;const o=[pts[0].lat,pts[0].lon],P=pts.map(p=>toM(o,[p.lat,p.lon])),Q=pts.map(p=>[p.x,p.y]);let f;
- if(pts.length===2){const[a,b]=P,[c,d]=Q,dx=b[0]-a[0],dy=b[1]-a[1],ux=d[0]-c[0],uy=d[1]-c[1],den=dx*dx+dy*dy;if(den<25)return null;
-  const re=(ux*dx+uy*dy)/den,im=(uy*dx-ux*dy)/den;f=e=>[c[0]+re*(e[0]-a[0])-im*(e[1]-a[1]),c[1]+im*(e[0]-a[0])+re*(e[1]-a[1])]}
- else{const N=[[0,0,0],[0,0,0],[0,0,0]],bx=[0,0,0],by=[0,0,0];P.forEach((p,i)=>{const v=[p[0],p[1],1];for(let r=0;r<3;r++){for(let c=0;c<3;c++)N[r][c]+=v[r]*v[c];bx[r]+=v[r]*Q[i][0];by[r]+=v[r]*Q[i][1]}});
-  const X=solve(N,bx),Y=solve(N,by);if(!X||!Y)return null;const aff=e=>[X[0]*e[0]+X[1]*e[1]+X[2],Y[0]*e[0]+Y[1]*e[1]+Y[2]];
-  if(pts.length===3)f=aff;else{const res=P.map((p,i)=>{const a=aff(p);return[Q[i][0]-a[0],Q[i][1]-a[1]]});
-   f=e=>{const a=aff(e);let sw=0,cx=0,cy=0;for(let i=0;i<P.length;i++){const d2=(e[0]-P[i][0])**2+(e[1]-P[i][1])**2;if(d2<1)return Q[i];const w=1/d2;sw+=w;cx+=w*res[i][0];cy+=w*res[i][1]}return[a[0]+cx/sw,a[1]+cy/sw]}}}
- return ll=>f(toM(o,ll))}
-function tmGpsMsg(t){const n=(tmCur&&tmCur.pts||[]).length;$("#tm-gpsmsg").textContent=t||(n<2?`Line up the map first: ${n} of 2 points set.`:`Lined up with ${n} points.${n<4?" Add more for a closer fit.":""}`)}
-function drawCal(){tmPins.forEach(p=>p.remove());tmPins=[];if(!tmap||!tmCur)return;
- (tmCur.pts||[]).forEach((p,i)=>{if(!tmCal)return;const mk=L.marker([p.y,p.x],{icon:L.divIcon({className:"",html:`<div class="calpin">${i+1}</div>`,iconSize:[24,24]})}).addTo(tmap);
-  mk.bindPopup(`<b>${esc(p.label)}</b><br><button class="btn alt" data-rm="${i}">Remove point</button>`);tmPins.push(mk)})}
-function placeMe(ll){tmPos=ll;if(!tmap||!tmCur)return;const f=fitMap(tmCur.pts);tmMe&&tmMe.remove();tmMe=null;if(!f){tmGpsMsg();return}
- const[x,y]=f(ll);tmMe=L.marker([y,x],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:1000}).addTo(tmap);
- const off=x<0||y<0||x>tmCur.w||y>tmCur.h;tmGpsMsg(off?"You're off the edge of this map.":`You're the blue dot. Lined up with ${tmCur.pts.length} points.`)}
-/* Test from home: ski the dot down a real run or lift (from OpenStreetMap) without GPS */
-let tmSimT=null,tmRuns=[];
-function simStop(){if(tmSimT){clearInterval(tmSimT);tmSimT=null}}
-async function openSim(){calOff();gpsOff();simStop();const box=$("#tm-calbox");box.hidden=false;
- if(!tmCur||(tmCur.pts||[]).length<2){box.innerHTML=`<p><b>Line up the map first.</b> Tap <b>Line up the map</b> and match two or more lift tops or bottoms. You can do that from home.</p>`;return}
- box.innerHTML=`<p><b>Test from home.</b> Pick a run or lift and the blue dot will travel along its real path. If the dot follows the same run on the painted map, your lineup is good. Where it drifts, add a point there.</p><select id="tm-simsel"><option>Loading runs and lifts…</option></select><div class="here"><button class="btn" id="tm-simgo" type="button">Ski it</button><button class="btn alt" id="tm-simx" type="button">Close</button></div>`;
- $("#tm-simx").onclick=()=>{simStop();box.hidden=true;tmMe&&tmMe.remove();tmMe=null;tmGpsMsg()};
- const r=cur;let d=[];try{d=await fetchOSM(r)}catch(e){}if(cur!==r||!$("#tm-simsel"))return;
- tmRuns=d.filter(e=>e.g.length>1&&e.t.name&&(e.t["piste:type"]||(e.t.aerialway&&!/station|pylon/.test(e.t.aerialway)))).map(e=>[(e.t.aerialway?"Lift: ":"")+e.t.name,e.g]).sort((a,b)=>a[0].localeCompare(b[0]));
- const seen=new Set();tmRuns=tmRuns.filter(x=>!seen.has(x[0])&&seen.add(x[0]));
- $("#tm-simsel").innerHTML=tmRuns.length?tmRuns.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join(""):`<option>The run list needs a signal. Open the Live map once, then try again.</option>`;
- $("#tm-simgo").onclick=()=>{const x=tmRuns[+$("#tm-simsel").value];if(!x)return;simStop();
-  const g=x[1],seg=[];let tot=0;for(let i=1;i<g.length;i++){const m=hav(g[i-1],g[i]);seg.push(m);tot+=m}
-  let t=0;const N=80;tmSimT=setInterval(()=>{const want=tot*t/N;let acc=0,i=0;while(i<seg.length-1&&acc+seg[i]<want){acc+=seg[i];i++}
-   const f=seg[i]?(want-acc)/seg[i]:0,a=g[i],b=g[i+1]||a;placeMe([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);
-   if(t===0&&tmMe)tmap.panTo(tmMe.getLatLng());if(++t>N){simStop();tmGpsMsg(`Finished ${x[0]}. Did the dot follow it on the map?`)}},100)}}
-$("#tm-sim").onclick=openSim;
-$("#tm-how").onclick=()=>{const b=$("#tm-howbox");b.hidden=!b.hidden;if(!b.hidden)b.innerHTML=`<b>Saving the official map to this phone</b>`+saveHow()};
-function gpsOff(){simStop();if(tmWatch!=null)navigator.geolocation.clearWatch(tmWatch);tmWatch=null;tmMe&&tmMe.remove();tmMe=null;$("#tm-gps").textContent="Show me on this map"}
-$("#tm-gps").onclick=()=>{if(tmWatch!=null){gpsOff();tmGpsMsg();return}
- if(!tmCur||(tmCur.pts||[]).length<2){openCal();return}
- if(!navigator.geolocation){tmGpsMsg("GPS isn't available here.");return}
- $("#tm-gps").textContent="Hide my dot";tmGpsMsg("Finding you…");
- tmWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];placeMe(ll);if(tmMe&&!tmap.getBounds().contains(tmMe.getLatLng()))tmap.panTo(tmMe.getLatLng())},
-  e=>{if(e.code===1){gpsOff();tmGpsMsg("Location permission was declined.")}else tmGpsMsg("Weak GPS signal, still trying…")},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})};
-async function openCal(){simStop();tmCal=true;drawCal();$("#tm-cal").textContent="Done";const box=$("#tm-calbox");box.hidden=false;
- box.innerHTML=`<p><b>Line up the map.</b> Match spots on the picture to real places. Two points work; four or more spread across the mountain work best.</p><p>1. Pick a place you can find on the trail map:</p><select id="tm-ref"><option value="gps">Where I'm standing right now</option><option disabled>Loading lift tops and bottoms…</option></select><p>2. Tap that exact spot on the trail map.</p><p class="note" id="tm-calmsg">${(tmCur.pts||[]).length} points so far. Tap a numbered pin to remove it.</p>`;
- const r=cur;let d=[];try{d=await fetchOSM(r)}catch(e){}if(cur!==r||!tmCal)return;
- tmLifts=[];for(const e of d)if(e.t.aerialway&&!/station|pylon/.test(e.t.aerialway)&&e.t.name&&e.g.length>1){tmLifts.push([e.t.name+": bottom",e.g[0]],[e.t.name+": top",e.g[e.g.length-1]])}
- tmLifts.sort((a,b)=>a[0].localeCompare(b[0]));
- $("#tm-ref").innerHTML=`<option value="gps">Where I'm standing right now</option>`+(tmLifts.length?`<optgroup label="Lift ends (OpenStreetMap)">${tmLifts.map((l,i)=>`<option value="${i}">${esc(l[0])}</option>`).join("")}</optgroup>`:`<option disabled>Lift list needs a signal (try the Live map tab)</option>`)}
-function calOff(){tmCal=false;$("#tm-calbox").hidden=true;$("#tm-cal").textContent="Line up the map";drawCal()}
-$("#tm-cal").onclick=()=>{if(tmCal){calOff();tmGpsMsg();if(tmPos)placeMe(tmPos)}else openCal()};
-async function addPt(ll,label,x,y){tmCur.pts=[...(tmCur.pts||[]),{x,y,lat:ll[0],lon:ll[1],label}];try{await DB.put(tmCur)}catch(e){}drawCal();
- $("#tm-calmsg").textContent=`Point ${tmCur.pts.length} saved (${label}).${tmCur.pts.length<2?" Add one more, far from the first.":" Add more, or tap Done."}`;tmGpsMsg();if(tmPos)placeMe(tmPos)}
-function tmClick(e){if(!tmCal||!tmCur)return;const v=$("#tm-ref").value,x=e.latlng.lng,y=e.latlng.lat;
- if(v==="gps"){if(!navigator.geolocation)return($("#tm-calmsg").textContent="GPS isn't available here.");$("#tm-calmsg").textContent="Getting your position…";
-  navigator.geolocation.getCurrentPosition(p=>addPt([p.coords.latitude,p.coords.longitude],"where you stood",x,y),er=>$("#tm-calmsg").textContent=er.code===1?"Location permission was declined.":"Couldn't get a GPS fix. Try again or pick a lift end.",{enableHighAccuracy:true,timeout:20000})}
- else{const l=tmLifts[+v];if(l)addPt(l[1],l[0],x,y)}}
-document.addEventListener("click",async e=>{const b=e.target.closest("[data-rm]");if(!b||!tmCur)return;tmap.closePopup();tmCur.pts.splice(+b.dataset.rm,1);try{await DB.put(tmCur)}catch(er){}drawCal();$("#tm-calmsg")&&($("#tm-calmsg").textContent=`${tmCur.pts.length} points so far.`);tmGpsMsg();if(tmPos)placeMe(tmPos)});
 let fsWrap=null;
 function fsRefit(){setTimeout(()=>{sizeMap();if(tmap){const b=tmLayer&&tmLayer.getBounds();tmap.invalidateSize();if(b)tmap.fitBounds(b)}},80)}
 let fsHome=null;
@@ -755,7 +691,8 @@ $("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.ge
 $("#vmode").onclick=()=>{if(!gl)return;glMode=glMode==="mtn"?"top":"mtn";store.set("view",glMode);$("#vmode").textContent=glMode==="mtn"?"Top down":"Mountain view";glCam(cur,glMode,true)};
 /* "My day" shows the map too */
 const mw=$("#map").parentNode,vm=$("#v-map"),vt=$("#v-track");
-const _show=show;show=function(v){if(v!=="trail"&&typeof gpsOff==="function"&&tmWatch!=null){gpsOff();tmGpsMsg()}if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v);if(gl||map)sizeMap()};
+$("#tm-how").onclick=()=>{const b=$("#tm-howbox");b.hidden=!b.hidden;if(!b.hidden)b.innerHTML=`<b>Saving the official map to this phone</b>`+saveHow()};
+const _show=show;show=function(v){if(v==="track")vt.insertBefore(mw,$("#kpis").nextSibling);else if(v==="map")vm.insertBefore(mw,vm.querySelector("p.note"));_show(v);if(gl||map)sizeMap()};
 document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[data-v]");if(b)show(b.dataset.v)};
 
 /* Home mountain: the app opens to it, it sits at the top of the resort list, and one tap brings you back */
