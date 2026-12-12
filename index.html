@@ -717,7 +717,10 @@ document.querySelector("[role=tablist]").onclick=e=>{const b=e.target.closest("[
 /* Boot */
 $("#pass").value=store.get("pass","all");if(!fillResorts().length){$("#pass").value="all";fillResorts()}
 pick(location.hash.slice(1)||store.get("resort","alta"));
-if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(g=>g.update()).catch(()=>{});
+ /* When a new version takes over, reload once so it shows right away */
+ const had=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded){reloaded=true;location.reload()}})}
 addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&&id!==cur.id&&R.some(r=>r.id===id))pick(id)});
 }
 </script>
