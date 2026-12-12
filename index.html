@@ -97,6 +97,12 @@ body.fsmode{overflow:hidden}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:0;border-top:3px solid var(--ink);margin:12px 0}
 .kpis div{padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
 .kpis span{display:block;color:var(--mute);font-size:13px}
+.bigsub{font:600 16px Inter,system-ui,sans-serif;color:var(--mute)}.ok{color:#2e7d32;font-weight:700}.warn{color:#c0392b;font-weight:700}.rg{color:var(--mute);font-weight:400}
+.recent{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}.recent div{background:var(--card);border-radius:8px;padding:10px}.recent b{display:block;font-size:18px}.recent span{font-size:12.5px;color:var(--mute)}
+@media(max-width:600px){.recent{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fc{list-style:none;padding:0;margin:8px 0}.fc li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.fd span{display:block;font-size:12px;color:var(--mute)}.fb p{margin:2px 0}
+.bar2{position:relative;height:12px;background:var(--card);border-radius:6px;overflow:hidden;margin:4px 0}.bar2 div{height:100%;background:var(--b);border-radius:6px}.bar2 i{position:absolute;top:0;height:100%;background:var(--b);opacity:.25}
+.snowh{font-size:18px;margin:20px 0 0}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 24px}
 .links a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-weight:600;color:var(--ink)}
 .empty{padding:28px 0}
@@ -600,20 +606,74 @@ $("#tm-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(
 
 /* Snow forecast */
 const WX={0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Cloudy",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",61:"Rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Showers",81:"Showers",82:"Showers",85:"Snow showers",86:"Heavy snow showers",95:"Thunderstorm"};
+/* Base and summit elevations (ft), from the resort's stats */
+const ELEV0={bromont:[525,1854]};
+function elevs(r){if(ELEV0[r.id])return ELEV0[r.id];const f=x=>+x.replace(/[^\d]/g,"");const all=r.stats.map(x=>x.join(" "));
+ for(const t of all){const m=t.match(/([\d,]{3,})\s*[–-]\s*([\d,]{3,})\s*ft/);if(m)return[f(m[1]),f(m[2])]}
+ const base=all.find(t=>/base/i.test(t)),top=all.find(t=>/summit|peak|baldy|top/i.test(t)&&/ft/.test(t)),vert=all.find(t=>/vertical/i.test(t));
+ const bv=base&&f(base.match(/[\d,]{3,}/)[0]),tv=top&&f(top.match(/[\d,]{3,}/)[0]),vv=vert&&f(vert.match(/[\d,]{3,}/)[0]);
+ if(bv&&tv)return[bv,tv];if(tv&&vv)return[tv-vv,tv];if(bv&&vv)return[bv,bv+vv];return null}
+/* Snow from rain-or-snow precipitation, using the temperature at that elevation.
+   Snow-to-liquid ratio rises as it gets colder (about 8:1 near freezing, 15–20:1 in cold storms). */
+function snowIn(mm,c){if(!mm||c==null||c>2)return 0;const part=c<=.5?1:(2-c)/1.5,k=c+273.15,slr=Math.max(6,Math.min(22,k>271.16?12+2*(271.16-k):12+(271.16-k)));return mm/25.4*slr*part}
+const MODELS=[["ecmwf_ifs025","European (ECMWF)"],["gfs_seamless","American (GFS)"],["icon_seamless","German (ICON)"],["gem_seamless","Canadian (GEM)"]];
+const isCA=r=>/Canada|Quebec/.test(r.reg)||/British Columbia|Alberta|Quebec|Ontario/.test(r.place);
+function snowLinks(r){const[la,lo]=r.c,ca=isCA(r);return`<h2 class="snowh">More forecasts, radar and conditions</h2><div class="links">
+ <a href="https://www.windy.com/-Weather-radar-radar?radar,${la},${lo},9">Live radar (Windy)</a>
+ <a href="https://www.windy.com/-New-snow-snowAccu?snowAccu,${la},${lo},9">Snow forecast map (Windy)</a>
+ ${ca?`<a href="https://weather.gc.ca/en/index.html">Environment Canada forecast and radar</a>`:`<a href="https://forecast.weather.gov/MapClick.php?lat=${la}&lon=${lo}">National Weather Service forecast for the mountain</a>`}
+ <a href="https://opensnow.com">OpenSnow (Daily Snow)</a>
+ <a href="${siteOf(r)}">${esc(r.name)} snow report</a>
+ <a href="https://www.google.com/search?q=${encodeURIComponent(r.name+" webcams")}">Webcams</a>
+ <a href="${ca?"https://avalanche.ca/map":"https://avalanche.org/"}">Avalanche forecast (${ca?"Avalanche Canada":"avalanche.org"})</a></div>`}
+async function getWx(r,ev){const m2=f=>(f*.3048).toFixed(0);
+ const base=`https://api.open-meteo.com/v1/forecast?latitude=${r.c[0]},${r.c[0]}&longitude=${r.c[1]},${r.c[1]}${ev?`&elevation=${m2(ev[0])},${m2(ev[1])}`:""}&hourly=temperature_2m,precipitation,freezing_level_height,wind_gusts_10m,weather_code&timezone=auto&past_days=3&forecast_days=7`;
+ const go=async u=>{const res=await fetch(u);if(!res.ok)throw new Error("forecast "+res.status);let j=await res.json();if(!Array.isArray(j))j=[j,j];return j};
+ try{return{j:await go(base+"&models="+MODELS.map(m=>m[0]).join(",")),multi:true}}catch(e){return{j:await go(base),multi:false}}}
+function series(h,v,multi){if(!multi)return h[v]?{best:h[v]}:{};const o={};for(const[m]of MODELS){const a=h[v+"_"+m];if(a&&a.some(x=>x!=null))o[m]=a}return o}
+const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):0};
+const fT=c=>c==null?"–":Math.round(c*9/5+32)+"°";
 async function loadSnow(){
- const r=cur,el=$("#snow");
- const links=`<div class="links"><a href="https://opensnow.com">OpenSnow forecast and Daily Snow</a><a href="${siteOf(r)}">${esc(r.name)} snow report</a><a href="https://www.google.com/search?q=${encodeURIComponent(r.name+" avalanche forecast")}">Avalanche forecast</a></div>`;
- el.innerHTML=`<p>Loading the 7-day mountain forecast…</p>`+links;
+ const r=cur,el=$("#snow"),ev=elevs(r);
+ el.innerHTML=`<p>Loading the mountain forecast…</p>`+snowLinks(r);
  try{
-  const u=`https://api.open-meteo.com/v1/forecast?latitude=${r.c[0]}&longitude=${r.c[1]}&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7`;
-  const j=await (await fetch(u)).json();if(cur!==r)return;
-  const d=j.daily,tot=d.snowfall_sum.reduce((a,b)=>a+(b||0),0),mx=Math.max(1,...d.snowfall_sum);
-  const best=d.snowfall_sum.indexOf(Math.max(...d.snowfall_sum));
-  const day=s=>new Date(s+"T12:00").toLocaleDateString(undefined,{weekday:"short"});
-  el.innerHTML=`<p class="big">${tot.toFixed(1)}″ of snow in the next 7 days</p><p>${tot>=1?`Biggest day: ${day(d.time[best])} with ${d.snowfall_sum[best].toFixed(1)}″. Plan the Powder day list for the morning after.`:"Dry week ahead: think groomers, sun-softened aspects and the Day after list."}</p>
-  <div class="days">${d.time.map((t,i)=>`<div class="day"><div class="col"><div style="height:${(d.snowfall_sum[i]/mx*100).toFixed(0)}%"></div></div><b>${d.snowfall_sum[i].toFixed(1)}″</b>${day(t)}<br>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°<br>${esc(WX[d.weather_code[i]]||"")}<br>${Math.round(d.wind_speed_10m_max[i])} mph</div>`).join("")}</div>
-  <p class="note">Forecast for the base area from Open-Meteo. Summits are colder and windier. OpenSnow has no public link-up for personal accounts, so the button above opens it directly.</p>`+links;
- }catch(e){if(!PREVIEW){el.innerHTML=`<p><b>The forecast didn't load.</b> ${navigator.onLine===false?"There's no internet connection.":"The weather service couldn't be reached."} Try again in a minute, or use the links below.</p>`+links;return}el.innerHTML=`<p><b>The forecast needs the hosted app.</b> This preview can't reach weather servers. Use the links below for now.</p>`+links}
+  const{j,multi}=await getWx(r,ev);if(cur!==r)return;
+  const now=Date.now();
+  const sites=j.map((loc,si)=>{const h=loc.hourly,t=h.time,tz=(loc.utc_offset_seconds||0)*1000;
+   const T=series(h,"temperature_2m",multi),P=series(h,"precipitation",multi),Z=series(h,"freezing_level_height",multi),G=series(h,"wind_gusts_10m",multi),W=series(h,"weather_code",multi);
+   const ms=Object.keys(P).filter(m=>T[m]);
+   const ts=t.map(x=>Date.parse(x+"Z")-tz);
+   return{t,ts,ms,T,P,Z,G,W,snow:Object.fromEntries(ms.map(m=>[m,P[m].map((p,i)=>snowIn(p,T[m][i]))]))}});
+  const[B,S]=sites,ms=S.ms;if(!ms.length)throw new Error("no data");
+  const sum=(site,m,f)=>site.snow[m].reduce((a,x,i)=>a+(f(site.ts[i],site.t[i])?x:0),0);
+  const rng=(site,f)=>{const v=site.ms.map(m=>sum(site,m,f));return{md:med(v),lo:Math.min(...v),hi:Math.max(...v),n:v.length}};
+  let ni=S.ts.findIndex(x=>x>now);ni=ni<1?0:ni-1;const td=S.t[ni].slice(0,10);const days=[...new Set(S.t.map(x=>x.slice(0,10)))].filter(x=>x>=td).slice(0,7);
+  const past24=rng(S,ts=>ts<=now&&ts>now-864e5),past72=rng(S,ts=>ts<=now&&ts>now-3*864e5);
+  const tot=rng(S,ts=>ts>now&&ts<=now+7*864e5);
+  const dname=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short"});
+  const rows=days.map(d=>{const inD=(ts,t)=>t.slice(0,10)===d;
+   const prev=new Date(Date.parse(d+"T12:00Z")-864e5).toISOString().slice(0,10);
+   const night=(ts,t)=>(t.slice(0,10)===prev&&+t.slice(11,13)>=16)||(t.slice(0,10)===d&&+t.slice(11,13)<8);
+   const st=rng(S,inD),bs=rng(B,inD),ov=rng(S,night);
+   const vals=(site,X,f)=>{const o=[];site.ms.forEach(m=>X[m]&&X[m].forEach((v,i)=>{if(v!=null&&site.t[i].slice(0,10)===d&&(!f||f(m,i)))o.push(v)}));return o};
+   const sT=vals(S,S.T),bT=vals(B,B.T),g=vals(S,S.G),wet=(m,i)=>(S.P[m][i]||0)>.2,z=vals(S,S.Z,wet);
+   const codes=vals(S,S.W,(m,i)=>{const hh=+S.t[i].slice(11,13);return hh>=7&&hh<=17});const code=codes.length?Math.max(...codes):null;
+   const lvl=z.length?Math.round((med(z)-300)*3.281/100)*100:null;
+   return{d,st,bs,ov,sHi:sT.length?Math.max(...sT):null,sLo:sT.length?Math.min(...sT):null,bHi:bT.length?Math.max(...bT):null,bLo:bT.length?Math.min(...bT):null,gust:g.length?med(g):null,lvl,code}});
+  const mx=Math.max(1,...rows.map(x=>x.st.hi));
+  const fi=x=>x<.5?"0":x<1?"<1":Math.round(x)+"",rg=x=>x.n>1&&x.hi-x.lo>=1?` <span class="rg">(${fi(x.lo)}–${fi(x.hi)}″)</span>`:"";
+  const agree=x=>x.n<2?"":(x.hi-x.lo<=Math.max(2,x.md*.5)?`<span class="ok">Models agree</span>`:`<span class="warn">Models disagree, low confidence</span>`);
+  const best=rows.slice(1).reduce((a,x)=>x.ov.md>(a?a.ov.md:0)?x:a,null);
+  const today=rows[0]||{};
+  el.innerHTML=`<p class="big">${fi(tot.md)}″ <span class="bigsub">at the summit, next 7 days</span></p>
+  <p>${tot.n>1?`Range across ${tot.n} weather models: ${fi(tot.lo)}–${fi(tot.hi)}″. ${agree(tot)}.`:""} ${best&&best.ov.md>=3?`<b>Best powder morning: ${dname(best.d)}</b>, about ${fi(best.ov.md)}″ overnight${rg(best.ov)}. Plan the Powder day list.`:tot.md<1?"Dry week ahead: think groomers, sun-softened aspects and the Day after list.":""}</p>
+  <div class="recent"><div><b>${fi(past24.md)}″</b><span>Last 24 hours</span></div><div><b>${fi(past72.md)}″</b><span>Last 3 days</span></div><div><b>${fT(today.sHi)} / ${fT(today.sLo)}</b><span>Summit today${ev?` (${ev[1].toLocaleString()} ft)`:""}</span></div><div><b>${fT(today.bHi)} / ${fT(today.bLo)}</b><span>Base today${ev?` (${ev[0].toLocaleString()} ft)`:""}</span></div></div>
+  <ul class="fc">${rows.map(x=>`<li><div class="fd"><b>${dname(x.d)}</b><span>${esc(WX[x.code]||"")}</span></div>
+   <div class="fb"><div class="bar2"><div style="width:${(x.st.md/mx*100).toFixed(0)}%"></div>${x.st.n>1?`<i style="left:${(x.st.lo/mx*100).toFixed(0)}%;width:${((x.st.hi-x.st.lo)/mx*100).toFixed(0)}%"></i>`:""}</div>
+   <p><b>${fi(x.st.md)}″ summit</b>${rg(x.st)} · ${fi(x.bs.md)}″ base</p>
+   <p class="note">Summit ${fT(x.sHi)}/${fT(x.sLo)} · Base ${fT(x.bHi)}/${fT(x.bLo)}${x.lvl!=null?` · Snow level ~${Math.max(0,x.lvl).toLocaleString()} ft`:""}${x.gust!=null?` · Gusts ${Math.round(x.gust/1.609)} mph`:""}</p></div></li>`).join("")}</ul>
+  <p class="note">Snow totals are this app's estimate from ${multi?MODELS.filter(m=>ms.includes(m[0])).map(m=>m[1]).join(", "):"the weather model"} via Open-Meteo: rain-or-snow amounts turned into snow using the forecast temperature at each elevation${ev?"":" (this resort's elevations aren't listed, so base and summit use the terrain height)"}. The bold number is the middle model; the faint band shows the range. "Last 24 hours" is a model estimate, not the resort's snow report. Snow level is about 1,000 ft below the freezing level.</p>`+snowLinks(r);
+ }catch(e){if(!PREVIEW){el.innerHTML=`<p><b>The forecast didn't load.</b> ${navigator.onLine===false?"There's no internet connection.":"The weather service couldn't be reached."} Try again in a minute, or use the links below.</p>`+snowLinks(r);return}el.innerHTML=`<p><b>The forecast needs the hosted app.</b> This preview can't reach weather servers. Use the links below for now.</p>`+snowLinks(r)}
 }
 
 /* GPS day tracking */
