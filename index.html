@@ -5,6 +5,7 @@
 <base target="_blank">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12171c">
+<script>try{const t=JSON.parse(localStorage.getItem("it:theme"));if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,6 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-
 header{background:var(--top);color:#fff;padding-top:max(12px,env(safe-area-inset-top,0px))}
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:6px 12px}
 .brand{font:800 15px/1 Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:.02em;margin-right:auto}
+.themebtn{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #3a4652;background:#1d252d;color:#fff;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .brand b{background:#fff;color:var(--top);padding:3px 6px;margin-right:6px}
 select,button,input{font:inherit;font-size:16px}
 select{appearance:none;background:#222b33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;color:#fff;border:1px solid #3a4652;border-radius:10px;min-height:44px;padding:0 34px 0 12px}
@@ -127,6 +129,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  <div class="wrap pad">
   <div class="bar">
    <div class="brand"><b>INSIDE</b>TRACK</div>
+   <button class="themebtn" id="theme" type="button"></button>
    <div class="sel">
     <label for="pass">Pass<select id="pass"></select></label>
     <label for="resort">Resort<select id="resort"></select></label>
@@ -285,6 +288,11 @@ const LAYERS=[["green","Green","var(--g)"],["blue","Blue","var(--b)"],["black","
 const layOn=store.get("layers",Object.fromEntries(LAYERS.map(l=>[l[0],l[0]!=="honest"])));
 
 /* Pass + resort pickers */
+/* Light / dark switch: starts from the phone's setting, then remembers your choice */
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches}
+function themeLabel(){$("#theme").textContent=isDark()?"☀ Light mode":"☾ Dark mode";$("#theme").setAttribute("aria-label",isDark()?"Switch to light mode":"Switch to dark mode")}
+$("#theme").onclick=()=>{const t=isDark()?"light":"dark";document.documentElement.dataset.theme=t;store.set("theme",t);themeLabel()};
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",themeLabel);themeLabel();
 $("#pass").innerHTML=PASSES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join("");
 function fillResorts(){
  const p=$("#pass").value;const list=R.filter(r=>p==="all"||r.passes.includes(p));
