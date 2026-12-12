@@ -85,9 +85,10 @@ a{color:var(--b)}
 #map,#tmap{height:min(68vh,640px);min-height:380px;background:var(--card);border-radius:8px}
 .mapwrap{position:relative;margin-bottom:12px}
 .fsbtn{position:absolute;top:10px;right:10px;z-index:900;min-height:40px;padding:0 14px;border-radius:8px;border:0;background:#12171c;color:#fff;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
-.mapwrap.fs{position:fixed;inset:0;z-index:3000;margin:0;background:var(--bg)}
+.mapwrap.fs{position:fixed;inset:0;z-index:5000;margin:0;background:var(--bg)}
 .mapwrap.fs #map,.mapwrap.fs #tmap{height:100vh;height:100dvh;min-height:0;border-radius:0}
-.mapwrap.fs .fsbtn{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px))}
+.mapwrap.fs .maplibregl-ctrl-top-left,.mapwrap.fs .leaflet-top{top:env(safe-area-inset-top,0px)}.mapwrap.fs .maplibregl-ctrl-top-left,.mapwrap.fs .leaflet-left{left:env(safe-area-inset-left,0px)}
+.mapwrap.fs .fsbtn{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(28px + env(safe-area-inset-bottom,0px));min-height:50px;padding:0 22px;border-radius:999px;font-size:16px;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 body.fsmode{overflow:hidden}
 .overlay{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;text-align:center;padding:24px;background:var(--card);border-radius:8px;z-index:500}
 .overlay p{max-width:46ch;margin:6px auto}
@@ -596,9 +597,12 @@ function tmClick(e){if(!tmCal||!tmCur)return;const v=$("#tm-ref").value,x=e.latl
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-rm]");if(!b||!tmCur)return;tmap.closePopup();tmCur.pts.splice(+b.dataset.rm,1);try{await DB.put(tmCur)}catch(er){}drawCal();$("#tm-calmsg")&&($("#tm-calmsg").textContent=`${tmCur.pts.length} points so far.`);tmGpsMsg();if(tmPos)placeMe(tmPos)});
 let fsWrap=null;
 function fsRefit(){setTimeout(()=>{sizeMap();if(tmap){const b=tmLayer&&tmLayer.getBounds();tmap.invalidateSize();if(b)tmap.fitBounds(b)}},80)}
-function setFs(w){const was=fsWrap;if(was){was.classList.remove("fs");was.querySelector(".fsbtn").textContent="⤢ Full screen"}
+let fsHome=null;
+function setFs(w){const was=fsWrap;if(was){was.classList.remove("fs");was.querySelector(".fsbtn").textContent="⤢ Full screen";
+  /* put the map back where it came from in the page */
+  if(fsHome&&fsHome[0].isConnected)fsHome[0].insertBefore(was,fsHome[1]&&fsHome[1].parentNode===fsHome[0]?fsHome[1]:null);const y=fsHome&&fsHome[2];fsHome=null;if(y!=null)requestAnimationFrame(()=>scrollTo(0,y))}
  fsWrap=w;document.body.classList.toggle("fsmode",!!w);
- if(w){w.classList.add("fs");w.querySelector(".fsbtn").textContent="✕ Close";if(w.requestFullscreen&&!document.fullscreenElement)w.requestFullscreen().catch(()=>{})}
+ if(w){fsHome=[w.parentNode,w.nextSibling,scrollY];document.body.append(w);w.classList.add("fs");w.querySelector(".fsbtn").textContent="✕ Exit full screen";if(w.requestFullscreen&&!document.fullscreenElement)w.requestFullscreen().catch(()=>{})}
  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  fsRefit()}
 document.querySelectorAll(".fsbtn").forEach(b=>b.onclick=()=>{const w=b.parentNode;setFs(fsWrap===w?null:w)});
