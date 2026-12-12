@@ -175,7 +175,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
  </section>
 
  <section id="v-trail" hidden>
-  <div class="here"><a class="btn" id="tm-open" href="https://duckduckgo.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" hidden></div>
+  <div class="here"><a class="btn" id="tm-open" href="https://duckduckgo.com/" rel="noopener">Open the official trail map</a><button class="btn alt" id="tm-copy" type="button">Copy link</button><label class="btn alt" for="tm-file">Save a map to this phone</label><button class="btn alt" id="tm-paste" type="button">Paste a copied map</button><button class="btn alt" id="tm-how" type="button">How?</button><input id="tm-file" type="file" hidden></div>
   <div class="chips" id="tm-list"></div>
   <div class="here" id="tm-gpsrow" hidden><button class="btn" id="tm-gps" type="button">Show me on this map</button><button class="btn alt" id="tm-cal" type="button">Line up the map</button><button class="btn alt" id="tm-sim" type="button">Test from home</button><span class="note" id="tm-gpsmsg"></span></div>
   <div class="calbox howto" id="tm-howbox" hidden></div>
@@ -318,7 +318,7 @@ function pick(id){
  $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
  $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
  renderGuide();
- $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
+ $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><span>App version ${APPV}</span><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
  osm=null;if(view==="trail")loadTrail();if(view==="map")loadMap();if(view==="snow")loadSnow();
 }
 $("#pass").onchange=()=>{const l=fillResorts();store.set("pass",$("#pass").value);if(l.length)pick(l.some(r=>r===cur)?cur.id:l[0].id);else{$("#guide").innerHTML=`<div class="empty">No ${esc(PN[$("#pass").value])} guides yet. Pick another pass to keep browsing.</div>`}};
@@ -507,11 +507,12 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
+const APPV="24";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
 function saveHow(){
- const ios=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Save to Photos</b>.<br><b>If it's a PDF:</b> tap the Share button, then <b>Save to Files</b>, and pick <b>On My iPhone</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Choose <b>Photo Library</b> for a picture, or <b>Choose File</b> → Browse → <b>On My iPhone</b> for a PDF.</li></ol><p class="note">Tip: Safari's Download button saves to iCloud Drive by default, which won't open with no signal. Save to Photos is the easy way.</p>`;
+ const ios=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Save to Photos</b>.<br><b>If it's a PDF:</b> tap the Share button, then <b>Save to Files</b>, and pick <b>On My iPhone</b>.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Choose <b>Photo Library</b> for a picture, or <b>Choose File</b> → Browse → <b>On My iPhone</b> for a PDF.</li></ol><p><b>Quickest for a picture:</b> press and hold on it in Safari, tap <b>Copy</b>, then come back and tap <b>Paste a copied map</b>.</p><p class="note">Tip: Safari's Download button saves to iCloud Drive by default, which won't open with no signal. Save to Photos or Paste is the easy way.</p>`;
  const droid=`<ol><li>Tap <b>Open the official trail map</b> and find the map on the resort's site.</li><li><b>If it's a picture:</b> press and hold on it, then tap <b>Download image</b>.<br><b>If it's a PDF:</b> tap it and let it download.</li><li>Come back here and tap <b>Save a map to this phone</b>.</li><li>Pick the map from <b>Downloads</b> (or Photos / Gallery).</li></ol>`;
  const any=`<ol><li>Tap <b>Open the official trail map</b> and save the map picture or PDF from the resort's site to this device.</li><li>Tap <b>Save a map to this phone</b> and pick that file.</li></ol>`;
  return(IOS?ios:DROID?droid:any)+`<p class="note">Once saved, the map opens here with no signal. Add more than one if the resort has several (front side, back bowls).</p>`}
@@ -623,7 +624,14 @@ async function pdfToImage(file){
   out.push(await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)))}
  return out;
 }
-$("#tm-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=cur;
+$("#tm-file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)saveMapFile(f)};
+/* Paste: copy the map picture in Safari (press and hold → Copy), then tap Paste a copied map. Skips the file picker. */
+$("#tm-paste").onclick=async()=>{const say=h=>{$("#tm-empty").hidden=false;$("#tm-empty").innerHTML=`<div>${h}</div>`;setTimeout(()=>loadTrail(),6000)};
+ if(!navigator.clipboard||!navigator.clipboard.read)return say(`<b>Pasting isn't supported in this browser.</b><p>Use Save a map to this phone instead.</p>`);
+ try{const items=await navigator.clipboard.read();for(const it of items){const t=it.types.find(x=>/^image\//.test(x)||/pdf/.test(x));if(t){const b=await it.getType(t);saveMapFile(new File([b],"Trail map."+(t.split("/")[1]||"png"),{type:t}));return}}
+  say(`<b>No map picture on the clipboard.</b><p>In Safari, press and hold on the trail map picture and tap <b>Copy</b>, then come back and tap <b>Paste a copied map</b>.</p>`)}
+ catch(e){say(`<b>Couldn't paste.</b><p>${e&&e.name==="NotAllowedError"?"Tap <b>Paste</b> when your phone asks. ":""}In Safari, press and hold on the trail map picture and tap <b>Copy</b>, then try again.</p>`)}};
+async function saveMapFile(f){const r=cur;
  $("#tm-empty").hidden=false;$("#tm-empty").innerHTML=`<div><b>Saving ${esc(f.name)}…</b></div>`;
  try{
   /* Look at the file's first bytes: downloads often have no .pdf/.jpg on the end and no type from the phone */
