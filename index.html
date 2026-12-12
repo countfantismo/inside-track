@@ -348,6 +348,7 @@ $("#layers").innerHTML=LAYERS.map(l=>`<button class="chip" data-l="${l[0]}" aria
 $("#layers").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;const k=b.dataset.l;layOn[k]=!layOn[k];b.setAttribute("aria-pressed",layOn[k]);store.set("layers",layOn);applyLayers()};
 function applyLayers(){if(!map)return;for(const k in groups){layOn[k]?groups[k].addTo(map):groups[k].remove()}}
 function msg(html){const m=$("#mapmsg");m.hidden=!html;m.innerHTML=html||""}
+const PREVIEW=/claude|anthropic/.test(location.hostname)||location.protocol==="file:";
 const offline=`<div><b>The live map needs the hosted app.</b><p>This preview can't reach map servers, GPS or forecasts. Open Inside Track from its own web address (see the README) for the live trail map, your position and the snow forecast. The Guide tab works everywhere.</p></div>`;
 
 function diff(t){const d=(t["piste:difficulty"]||"").toLowerCase();if(/novice|easy/.test(d))return"green";if(/intermediate/.test(d))return"blue";if(/advanced/.test(d))return"black";if(/expert|freeride|extreme/.test(d))return"dbl";return"blue"}
@@ -356,16 +357,24 @@ const COL={green:"#2e9e44",blue:"#1f6fd1",black:"#111",dbl:"#111"};
 async function fetchOSM(r){
  const cached=store.get("osm:"+r.id,null);if(cached&&Date.now()-cached.t<7*864e5)return cached.d;
  const b=r.bb.join(",");
- const q=`[out:json][timeout:40];(way["piste:type"~"downhill|snow_park"](${b});way["aerialway"](${b});node["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b});way["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b}););out geom;`;
- const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),45000);
- const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
- clearTimeout(to);if(!res.ok)throw new Error("map data "+res.status);
- const j=await res.json();
+ const q=`[out:json][timeout:25];(way["piste:type"~"downhill|snow_park"](${b});way["aerialway"](${b});node["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b});way["amenity"~"restaurant|cafe|bar|pub|fast_food|toilets"](${b}););out geom;`;
+ /* The free OpenStreetMap servers are often busy: try each one in turn */
+ const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+ let j=null,why="";
+ for(const u of SERVERS){
+  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),30000);
+  try{const res=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ctl.signal});
+   if(!res.ok){why=res.status===429||res.status===504?"the map data servers are busy":"a map data server answered "+res.status;continue}
+   j=await res.json();if(j&&Array.isArray(j.elements))break;j=null;why="a map data server sent an unreadable answer"}
+  catch(e){why=e.name==="AbortError"?"the map data servers took too long to answer":(navigator.onLine===false?"there's no internet connection":"the map data servers couldn't be reached")}
+  finally{clearTimeout(to)}
+ }
+ if(!j){if(cached)return cached.d;throw new Error(why)}
  const d=j.elements.map(e=>({k:e.type,t:e.tags||{},g:e.geometry?e.geometry.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)]):[[e.lat,e.lon]]}));
  store.set("osm:"+r.id,{t:Date.now(),d});return d;
 }
 async function loadMap(){
- if(!window.L){msg(offline);return}
+ if(!window.L){msg(PREVIEW?offline:`<div><b>The map library didn't load.</b><p>Check your connection, then reopen the app.</p></div>`);return}
  if(!map){
   map=L.map("map",{zoomControl:true,attributionControl:true});
   L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap contributors, SRTM · OpenTopoMap (CC-BY-SA)"}).addTo(map);
@@ -375,7 +384,9 @@ async function loadMap(){
   map.fitBounds([[r.bb[0],r.bb[1]],[r.bb[2],r.bb[3]]]);
   msg(`<div><b>Loading ${esc(r.name)} runs and lifts…</b></div>`);
   try{const d=await fetchOSM(r);if(cur!==r)return;osm={id:r.id,d};msg("");drawBase();drawOverlays()}
-  catch(e){if(cur===r)msg(offline);return}
+  catch(e){if(cur!==r)return;if(PREVIEW){msg(offline);return}
+   msg("");$("#here").innerHTML=`<span><b>Runs and lifts didn't load:</b> ${esc(e.message||"unknown error")}. The topo map and your location still work.</span> <button class="btn alt" id="retry">Try again</button>`;
+   $("#retry").onclick=()=>{$("#here").textContent="";loadMap()};return}
  }
  setTimeout(()=>map.invalidateSize(),50);
  if(focusName){const f=findNamed(focusName,osm.d.some(x=>x.t.amenity&&(x.t.name||"").toLowerCase().includes(focusName.toLowerCase())));focusName=null;if(f){map.setView(f,15);}}
@@ -464,7 +475,7 @@ async function loadSnow(){
   el.innerHTML=`<p class="big">${tot.toFixed(1)}″ of snow in the next 7 days</p><p>${tot>=1?`Biggest day: ${day(d.time[best])} with ${d.snowfall_sum[best].toFixed(1)}″. Plan the Powder day list for the morning after.`:"Dry week ahead: think groomers, sun-softened aspects and the Day after list."}</p>
   <div class="days">${d.time.map((t,i)=>`<div class="day"><div class="col"><div style="height:${(d.snowfall_sum[i]/mx*100).toFixed(0)}%"></div></div><b>${d.snowfall_sum[i].toFixed(1)}″</b>${day(t)}<br>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°<br>${esc(WX[d.weather_code[i]]||"")}<br>${Math.round(d.wind_speed_10m_max[i])} mph</div>`).join("")}</div>
   <p class="note">Forecast for the base area from Open-Meteo. Summits are colder and windier. OpenSnow has no public link-up for personal accounts, so the button above opens it directly.</p>`+links;
- }catch(e){el.innerHTML=`<p><b>The forecast needs the hosted app.</b> This preview can't reach weather servers. Use the links below for now.</p>`+links}
+ }catch(e){if(!PREVIEW){el.innerHTML=`<p><b>The forecast didn't load.</b> ${navigator.onLine===false?"There's no internet connection.":"The weather service couldn't be reached."} Try again in a minute, or use the links below.</p>`+links;return}el.innerHTML=`<p><b>The forecast needs the hosted app.</b> This preview can't reach weather servers. Use the links below for now.</p>`+links}
 }
 
 /* GPS day tracking */
