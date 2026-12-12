@@ -2,7 +2,7 @@
 
 A phone-first ski resort guide in the spirit of the old magazine "Inside Track" pages, with r/skiing-style honest trail map notes.
 
-- **Guide:** powder day, day after, premier runs, expert terrain, hike-to terrain, hidden stashes, lunch and après for each resort. Filter by pass (Ikon, Epic, Mountain Collective, Indy) and resort.
+- **Guide:** powder day, day after, premier runs, expert terrain, hike-to terrain, hidden stashes, lunch and après for 131 North American resorts: the Alta/Snowbird/Snowbasin/Big Sky pages plus the Mountain Collective, Epic, Ikon and Indy Inside Track pages. Resorts are grouped by region. Filter by pass (Ikon, Epic, Mountain Collective, Indy) and resort.
 - **Trail map:** opens the resort's official trail map, and saves a copy (image or PDF) to the phone for offline pinch-zoom.
 - **Live map:** a 3D mountain view that looks up the slope from the base, like a painted trail map, with shaded snow relief, forests, peak names and run names written along the runs. Toggle green / blue / black / double-black runs, lifts, terrain parks, food and restrooms, plus Inside Track pins and an honest-map layer. A **Top down** button switches to a flat north-up map. Phones without 3D support get a flat topo map instead. Run data comes from OpenStreetMap and is saved on the phone for a week, so it loads with patchy signal.
 - **Snow:** 7-day snowfall, temperature and wind forecast (Open-Meteo, free, no key), with links to OpenSnow and the avalanche forecast.
