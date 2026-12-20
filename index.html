@@ -193,7 +193,7 @@ label.btn{display:inline-flex;align-items:center}a.btn{display:inline-flex;align
   <p>Record your ski day with your phone's GPS: distance, vertical, top speed and your line on the map. Everything stays on your phone.</p>
   <div class="here"><button class="btn rec" id="rec">Start tracking</button><button class="btn alt" id="clear">Clear day</button><span id="recmsg" class="note"></span></div>
   <div class="kpis" id="kpis"></div>
-  <p class="note">Keep the screen on for continuous tracking. Phones pause GPS in the background for web pages.</p>
+  <p class="note">Leave the app open while you ski: it keeps the screen awake so GPS keeps running. If you lock the phone or switch apps, iPhone and Android pause GPS for web apps, so laps skied then won't count. A new day starts automatically each morning.</p>
  </section>
 </main>
 <footer class="wrap pad"><div class="calbox howto" id="installbox" hidden></div><div class="src" id="src"></div></footer>
@@ -451,7 +451,7 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="37";
+const APPV="38";
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
@@ -610,24 +610,42 @@ async function loadSnow(){
 }
 
 /* GPS day tracking */
-let watch=null,day=store.get("day",[]);
+let watch=null,day=store.get("day",[]),lock=null,lastFix=0;
 function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
-function stats(){let dist=0,down=0,top=0;for(let i=1;i<day.length;i++){const a=day[i-1],b=day[i],m=hav(a,b),s=(b[3]-a[3])/1000;dist+=m;if(a[2]!=null&&b[2]!=null&&a[2]-b[2]>1)down+=a[2]-b[2];if(s>0&&m/s<45)top=Math.max(top,m/s)}return{dist,down,top,mins:day.length>1?(day[day.length-1][3]-day[0][3])/6e4:0}}
+/* point: [lat, lon, alt, time, speed, acc, altAcc] (older saves have only the first four) */
+const GAP=10*60e3,TH=6;
+function dayKey(t){const d=new Date(t);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()}
+function stats(){let dist=0,down=0,top=0,ms=0,anchor=null;const ok=p=>p[2]!=null&&(p[6]==null||p[6]<=25);
+ for(let i=0;i<day.length;i++){const b=day[i];
+  if(ok(b)){if(anchor==null)anchor=b[2];else if(b[2]<anchor-TH){down+=anchor-b[2];anchor=b[2]}else if(b[2]>anchor+TH)anchor=b[2]}
+  if(b[4]!=null&&b[4]>0&&b[4]<45&&(b[5]==null||b[5]<=20))top=Math.max(top,b[4]);
+  if(!i)continue;const a=day[i-1],m=hav(a,b),dt=b[3]-a[3];
+  if(dt<=0)continue;const v=m/(dt/1000);if(v>60)continue;
+  dist+=m;if(dt<GAP)ms+=dt;
+  for(let j=i-1;j>=0&&b[3]-day[j][3]<=20e3;j--){const w=(b[3]-day[j][3])/1000;if(w>=5){const vv=hav(day[j],b)/w;if(vv<45)top=Math.max(top,vv);break}}}
+ return{dist,down,top,mins:ms/6e4}}
+async function keepAwake(){try{if("wakeLock" in navigator&&typeof watch==="number"&&document.visibilityState==="visible")lock=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&typeof watch==="number"){keepAwake();if(lastFix&&Date.now()-lastFix>GAP)$("#recmsg").textContent="GPS paused while the app was in the background. Back to tracking."}});
 function renderTrack(){const s=stats();$("#kpis").innerHTML=[[`${(s.dist/1609.34).toFixed(1)} mi`,"Distance"],[`${Math.round(s.down*3.281).toLocaleString()} ft`,"Vertical skied"],[`${Math.round(s.top*2.237)} mph`,"Top speed"],[`${Math.floor(s.mins/60)}h ${Math.round(s.mins%60)}m`,"On the hill"]].map(k=>`<div><b class="big">${k[0]}</b><span>${k[1]}</span></div>`).join("");
  if(gl&&gl.getSource("track"))gl.getSource("track").setData({type:"FeatureCollection",features:day.length>1?[{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:day.map(p=>[p[1],p[0]])}}]:[]});
  else if(map&&window.L){trackLine&&trackLine.remove();if(day.length>1)trackLine=L.polyline(day.map(p=>[p[0],p[1]]),{color:"#1f6fd1",weight:4}).addTo(map)}}
 function nearest(p){if(!osm)return null;let best=null,bd=1e9;for(const e of osm.d){if(!e.t["piste:type"]&&!e.t.aerialway)continue;for(const g of e.g){const d=hav(p,g);if(d<bd){bd=d;best=e}}}return bd<120?best:null}
-function onPos(pos){if(typeof watch==="number")$("#recmsg").textContent="Tracking…";const c=pos.coords,p=[c.latitude,c.longitude,c.altitude,pos.timestamp];
- if(watch!==null&&watch!=="once"){const last=day[day.length-1];if(!last||hav(last,p)>8){day.push(p);store.set("day",day)}renderTrack()}
+function onPos(pos){const c=pos.coords,p=[c.latitude,c.longitude,c.altitude,pos.timestamp||Date.now(),c.speed,c.accuracy,c.altitudeAccuracy];
+ if(typeof watch==="number"){if(!lastFix||Date.now()-lastFix<GAP)$("#recmsg").textContent="Tracking…";lastFix=Date.now();
+  let last=day[day.length-1];
+  if(last&&dayKey(last[3])!==dayKey(p[3])){store.set("prevday",day);day=[];last=null;$("#recmsg").textContent="New day started. Tracking…"}
+  if(!(c.accuracy>50)){
+   if(!last||hav(last,p)>8||(p[2]!=null&&last[2]!=null&&Math.abs(p[2]-last[2])>TH)||p[3]-last[3]>30e3){day.push(p);store.set("day",day)}}
+  renderTrack()}
  if(gl){if(!glMe){const el=document.createElement("div");el.className="me";glMe=new maplibregl.Marker({element:el}).setLngLat([p[1],p[0]]).addTo(gl)}else glMe.setLngLat([p[1],p[0]])}
  else if(map){meLayer&&meLayer.remove();meLayer=L.marker([p[0],p[1]],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(map)}
  const n=nearest(p);$("#here").innerHTML=n?`You're on or near <b>${esc(n.t.name||"an unnamed "+(n.t.aerialway?"lift":"run"))}</b>${n.t["piste:type"]?" ("+{green:"green",blue:"blue",black:"black",dbl:"double black"}[diff(n.t)]+")":""}`:`<span class="note">Location found${c.accuracy?` (±${Math.round(c.accuracy)} m)`:""}.</span>`;
 }
 function geoErr(e){if(e&&e.code&&e.code!==1&&typeof watch==="number"){$("#recmsg").textContent="Weak GPS signal, still trying…";return}$("#recmsg").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone.";stopRec()}
-function stopRec(){if(typeof watch==="number")navigator.geolocation.clearWatch(watch);watch=null;$("#rec").textContent="Start tracking"}
+function stopRec(){if(typeof watch==="number")navigator.geolocation.clearWatch(watch);watch=null;lastFix=0;if(lock){lock.release().catch(()=>{});lock=null}$("#rec").textContent="Start tracking"}
 $("#rec").onclick=()=>{if(typeof watch==="number"){stopRec();$("#recmsg").textContent="Paused. Your day is saved.";return}
  if(!navigator.geolocation){geoErr();return}
- try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";}catch(e){geoErr()}};
+ try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";keepAwake();}catch(e){geoErr()}};
 $("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
 $("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);const ll=[p.coords.latitude,p.coords.longitude],km=hav(ll,cur.c)/1000;
   if(km>25){const mi=Math.round(km/1.609),r=cur;$("#here").innerHTML=`You're ${mi.toLocaleString()} miles from ${esc(r.name)}, so the map stays on the mountain. <button class="btn alt" id="gofar">Show me anyway</button>`;
