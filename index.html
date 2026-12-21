@@ -262,7 +262,7 @@ function pick(id){
  $("#name").textContent=r.name;$("#blurb").textContent=r.blurb;
  $("#stats").innerHTML=r.stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
  renderGuide();
- $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a><a href="#" id="installlink">Add this app to your phone</a><span>App version ${APPV}</span><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
+ $("#src").innerHTML=`<span>Sources: ${esc(r.src)}</span><a href="${siteOf(r)}">Official site</a>${r.draft?"<span>Starter guide from general knowledge: verify on the mountain, and send corrections.</span>":""}<span>Map data © OpenStreetMap contributors</span><a href="${fixUrl(r)}">Suggest a correction</a>${NATIVE?"":`<a href="#" id="installlink">Add this app to your phone</a>`}<span>App version ${APPV}</span><span>Inspired by the old Inside Track pages in Skiing magazine. Not affiliated with Skiing magazine or any resort.</span>`;
  osm=null;if(view==="trail")loadTrail();if(view==="map")loadMap();if(view==="snow")loadSnow();
 }
 $("#pass").onchange=()=>{const l=fillResorts();store.set("pass",$("#pass").value);if(l.length)pick(l.some(r=>r===cur)?cur.id:l[0].id);else{$("#guide").innerHTML=`<div class="empty">No ${esc(PN[$("#pass").value])} guides yet. Pick another pass to keep browsing.</div>`}};
@@ -451,7 +451,9 @@ const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{cons
  async tx(mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction("maps",mode),st=t.objectStore("maps"),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})},
  all(){return this.tx("readonly",s=>s.getAll())},add(m){return this.tx("readwrite",s=>s.add(m))},del(id){return this.tx("readwrite",s=>s.delete(id))},put(m){return this.tx("readwrite",s=>s.put(m))}};
 let tmap=null,tmLayer=null,tmUrl=null,tmSel=null;
-const APPV="38";
+const APPV="39";
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const nat=(m,o)=>Capacitor.nativePromise("SkiTrack",m,o||{});
 /* Corrections go to the app's GitHub issues, pre-filled with the resort */
 /* Step-by-step help for getting the official map into the app, for the phone in hand */
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),DROID=/Android/i.test(navigator.userAgent);
@@ -615,9 +617,9 @@ function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t
 /* point: [lat, lon, alt, time, speed, acc, altAcc] (older saves have only the first four) */
 const GAP=10*60e3,TH=6;
 function dayKey(t){const d=new Date(t);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()}
-function stats(){let dist=0,down=0,top=0,ms=0,anchor=null;const ok=p=>p[2]!=null&&(p[6]==null||p[6]<=25);
- for(let i=0;i<day.length;i++){const b=day[i];
-  if(ok(b)){if(anchor==null)anchor=b[2];else if(b[2]<anchor-TH){down+=anchor-b[2];anchor=b[2]}else if(b[2]>anchor+TH)anchor=b[2]}
+function stats(){let dist=0,down=0,top=0,ms=0,anchor=null;const baro=day.some(p=>p[7]!=null),th=baro?3:TH,al=p=>baro?p[7]:(p[2]!=null&&(p[6]==null||p[6]<=25)?p[2]:null);
+ for(let i=0;i<day.length;i++){const b=day[i],h=al(b);
+  if(h!=null){if(anchor==null)anchor=h;else if(h<anchor-th){down+=anchor-h;anchor=h}else if(h>anchor+th)anchor=h}
   if(b[4]!=null&&b[4]>0&&b[4]<45&&(b[5]==null||b[5]<=20))top=Math.max(top,b[4]);
   if(!i)continue;const a=day[i-1],m=hav(a,b),dt=b[3]-a[3];
   if(dt<=0)continue;const v=m/(dt/1000);if(v>60)continue;
@@ -643,10 +645,18 @@ function onPos(pos){const c=pos.coords,p=[c.latitude,c.longitude,c.altitude,pos.
 }
 function geoErr(e){if(e&&e.code&&e.code!==1&&typeof watch==="number"){$("#recmsg").textContent="Weak GPS signal, still trying…";return}$("#recmsg").textContent=e&&e.code===1?"Location permission was declined.":"GPS isn't available here. Open the hosted app on your phone.";stopRec()}
 function stopRec(){if(typeof watch==="number")navigator.geolocation.clearWatch(watch);watch=null;lastFix=0;if(lock){lock.release().catch(()=>{});lock=null}$("#rec").textContent="Start tracking"}
-$("#rec").onclick=()=>{if(typeof watch==="number"){stopRec();$("#recmsg").textContent="Paused. Your day is saved.";return}
+$("#rec").onclick=()=>{if(NATIVE){if(watch==="native"){nat("stop").finally(()=>{watch=null;$("#rec").textContent="Start tracking";$("#recmsg").textContent="Paused. Your day is saved."});return}
+  $("#recmsg").textContent="Starting…";nat("start").then(()=>{watch="native";$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking. Lock the phone and ski, it keeps recording.";natSync()}).catch(e=>{$("#recmsg").textContent=e&&e.code==="DENIED"?"Location permission was declined. Turn it on in Settings > Inside Track > Location.":"Couldn't start GPS: "+((e&&e.message)||"unknown error")});return}
+ if(typeof watch==="number"){stopRec();$("#recmsg").textContent="Paused. Your day is saved.";return}
  if(!navigator.geolocation){geoErr();return}
  try{watch=navigator.geolocation.watchPosition(onPos,geoErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});$("#rec").textContent="Stop";$("#recmsg").textContent="Tracking…";keepAwake();}catch(e){geoErr()}};
-$("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
+$("#clear").onclick=()=>{if($("#clear").dataset.sure){day=[];store.set("day",day);if(NATIVE)nat("clear");renderTrack();$("#clear").textContent="Clear day";delete $("#clear").dataset.sure;$("#recmsg").textContent="Cleared."}else{$("#clear").dataset.sure=1;$("#clear").textContent="Tap again to clear"}};
+function natSync(){if(!NATIVE)return;nat("getPoints").then(r=>{day=JSON.parse(r.json||"[]");store.set("day",day);if(r.tracking){watch="native";$("#rec").textContent="Stop"}renderTrack()}).catch(()=>{})}
+if(NATIVE){Capacitor.addListener("SkiTrack","point",d=>{try{const p=JSON.parse(d.json);day.push(p);if(day.length%20===0)store.set("day",day);renderTrack();onPos({timestamp:p[3],coords:{latitude:p[0],longitude:p[1],altitude:p[2],accuracy:p[5],speed:p[4]}})}catch(e){}});
+ Capacitor.addListener("SkiTrack","newDay",()=>natSync());
+ Capacitor.addListener("SkiTrack","trackError",d=>{$("#recmsg").textContent="GPS trouble: "+(d.message||"")});
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")natSync()});
+ natSync();const tn=$("#v-track p.note");if(tn)tn.textContent="Tracking keeps running with the phone locked in your pocket. You'll see a blue location pill at the top of the screen while it's on. Vertical uses the phone's barometer. Your track stays on this phone. A new day starts automatically each morning."}
 $("#locate").onclick=()=>{if(!navigator.geolocation)return geoErr();navigator.geolocation.getCurrentPosition(p=>{onPos(p);const ll=[p.coords.latitude,p.coords.longitude],km=hav(ll,cur.c)/1000;
   if(km>25){const mi=Math.round(km/1.609),r=cur;$("#here").innerHTML=`You're ${mi.toLocaleString()} miles from ${esc(r.name)}, so the map stays on the mountain. <button class="btn alt" id="gofar">Show me anyway</button>`;
    $("#gofar").onclick=()=>{(gl||map)&&goTo(ll);$("#here").innerHTML=`<button class="btn alt" id="goback">Back to ${esc(r.name)}</button>`;$("#goback").onclick=()=>{setView(cur,true);$("#here").textContent=""}};return}
@@ -672,7 +682,7 @@ const MOVED={aspen:"snowmass",palisades:"olympicvalley",bigbear:"bearmountain",s
  const h=mv(location.hash.slice(1)),home=store.get("home",null),last=store.get("resort","alta");
  /* A shared link (#resort) wins; otherwise open to your home mountain, then the last one you looked at */
  pick(h&&h!==last&&R.some(r=>r.id===h)?h:(home&&R.some(r=>r.id===home)?home:(h||last)))}
-if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(g=>g.update()).catch(()=>{});
+if(!NATIVE&&"serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(g=>g.update()).catch(()=>{});
  /* When a new version takes over, reload once so it shows right away */
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded){reloaded=true;location.reload()}})}

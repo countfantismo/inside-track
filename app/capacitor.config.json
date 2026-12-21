@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.countfantismo.insidetrack",
+  "appName": "Inside Track",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  }
+}

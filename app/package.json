@@ -1,0 +1,18 @@
+{
+  "name": "inside-track-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Native iPhone shell for Inside Track. The web app at the repo root is the source.",
+  "scripts": {
+    "copy": "node copy-web.js",
+    "sync": "node copy-web.js && cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}
